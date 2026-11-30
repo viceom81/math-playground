@@ -109,6 +109,55 @@ button{font-family:inherit;cursor:pointer;-webkit-user-select:none;user-select:n
 .chip.on{background:#E8604C;border-color:#E8604C;color:#fff}
 .close{border:none;background:#E8604C;color:#fff;border-radius:16px;font-size:20px;font-weight:800;padding:12px 24px}
 
+/* 수준 선택 */
+.lv{padding:clamp(8px,1.6vmin,18px) clamp(10px,2.4vmin,28px);gap:clamp(8px,1.6vmin,16px);overflow:auto}
+.lv-head{display:flex;align-items:center;gap:12px;justify-content:center;position:relative;min-height:clamp(44px,6vmin,60px)}
+.lv-head h2{margin:0;font-size:clamp(22px,4vmin,38px);font-weight:900;color:#3A2E1F;display:flex;align-items:center;gap:10px;text-align:center}
+.lv-head h2 i{width:clamp(16px,2.4vmin,22px);height:clamp(16px,2.4vmin,22px);border-radius:50%;background:var(--c,#E8604C);display:inline-block;flex:none}
+.lv-head small{font-size:.6em;color:#9A8A70;font-weight:800}
+.lv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(120px,15vmin,180px),1fr));gap:clamp(8px,1.4vmin,14px);align-content:start}
+.lvc{position:relative;border:4px solid transparent;background:#fff;border-radius:22px;padding:clamp(8px,1.2vmin,12px);display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 5px 0 #E3CFA9;min-width:0;color:#3A2E1F}
+.lvc:active{transform:translateY(4px);box-shadow:0 1px 0 #E3CFA9}
+.lvc.on{border-color:var(--c,#E8604C);background:#FFFBF0;box-shadow:0 5px 0 var(--c,#E8604C)}
+.lvc .ln{font-size:clamp(14px,2vmin,18px);font-weight:900;color:#fff;background:var(--c,#E8604C);border-radius:999px;padding:3px 12px;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.lvc .lt{font-size:clamp(17px,2.6vmin,24px);font-weight:900;text-align:center;line-height:1.15;word-break:keep-all}
+.lvc .lthumb{width:100%;aspect-ratio:200/120;border-radius:14px;background:#FFF6E3;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lvc .lthumb svg{width:100%;height:100%}
+.lvc .ld{font-size:clamp(12px,1.7vmin,15px);font-weight:700;color:#8A7550;text-align:center;line-height:1.25;word-break:keep-all}
+.lvc .lchk{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border-radius:50%;background:var(--c,#E8604C);display:none;align-items:center;justify-content:center;border:3px solid #fff}
+.lvc.on .lchk{display:flex}
+.lvc .lchk svg{width:70%;height:70%}
+.lv.compact .lthumb{display:none}
+.lv.tiny .lthumb,.lv.tiny .ld{display:none}
+.lv.tiny .lv-grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.lv-detail{background:#fff;border-radius:22px;padding:clamp(8px,1.4vmin,14px) clamp(10px,2vmin,20px);box-shadow:0 4px 0 #F0DDBB}
+.lv-dt{font-size:clamp(17px,2.6vmin,22px);font-weight:900;color:#5A4A30;margin:0 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lv-dt .cus{font-size:.8em;background:#FFE7A8;color:#8A5A00;border-radius:999px;padding:3px 12px;display:none}
+.lv-dt .cus.on{display:inline-block}
+.lv-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:clamp(6px,1.2vmin,12px) clamp(12px,2vmin,24px)}
+.lvr{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;transition:opacity .2s}
+.lv>:first-child{margin-top:auto}.lv>:last-child{margin-bottom:auto}
+.lvr.dim{opacity:.35;pointer-events:none}
+.lvr .lb{font-size:clamp(16px,2.3vmin,20px);font-weight:800;color:#5A4A30;min-width:5.5em}
+.stp{display:flex;align-items:center;gap:8px}
+.stp button{width:clamp(48px,7vmin,60px);height:clamp(48px,7vmin,60px);border-radius:16px;border:none;background:#F1E7D6;font-size:clamp(26px,4vmin,34px);font-weight:900;color:#5A4A30;box-shadow:0 4px 0 #DCC9A6;line-height:1}
+.stp button:active{transform:translateY(3px);box-shadow:0 1px 0 #DCC9A6}
+.stp button:disabled{opacity:.35}
+.stp .sv{min-width:3.4em;text-align:center;font-size:clamp(20px,3.2vmin,28px);font-weight:900;color:#3A2E1F}
+.tg{display:flex;flex-wrap:wrap;gap:6px}
+.tg button{border:3px solid #E3CFA9;background:#fff;border-radius:16px;padding:0 clamp(10px,1.8vmin,18px);min-height:clamp(46px,6.6vmin,56px);font-size:clamp(15px,2.2vmin,19px);font-weight:800;color:#5A4A30}
+.tg button.on{background:var(--c,#E8604C);border-color:var(--c,#E8604C);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.lv-foot{display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vmin,32px);padding-top:2px}
+.lv-foot .home{border:none;background:#fff;border-radius:20px;font-size:clamp(18px,2.8vmin,24px);font-weight:800;color:#5A4A30;padding:0 clamp(16px,3vmin,28px);height:clamp(60px,9vmin,80px);display:flex;align-items:center;gap:8px;box-shadow:0 5px 0 #E3CFA9}
+.lv-foot .home svg{width:1.4em;height:1.4em}
+.lv-foot .go{border:none;background:#3BA55C;border-radius:24px;font-size:clamp(26px,4.4vmin,40px);font-weight:900;color:#fff;padding:0 clamp(36px,7vmin,80px);height:clamp(64px,10vmin,92px);display:flex;align-items:center;gap:12px;box-shadow:0 6px 0 #2A7D44;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.lv-foot .go svg{width:1.1em;height:1.1em}
+.lv-foot button:active{transform:translateY(4px);box-shadow:none}
+.tb.lvb{min-width:0;max-width:30vw;padding:0 clamp(8px,1.4vmin,14px);flex-direction:row;gap:8px;background:#fff;border:3px solid var(--c,#E8604C)}
+.tb.lvb .lvn{background:var(--c,#E8604C);color:#fff;border-radius:999px;padding:2px 10px;font-weight:900;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.tb.lvb .lvt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-size:clamp(14px,2vmin,18px)}
+.rb.d{background:#B05BD6;box-shadow:0 5px 0 #7E3A9E}
+
 /* 끌기 공통 */
 .app-dragging{z-index:4000!important;position:relative;filter:drop-shadow(0 10px 12px rgba(0,0,0,.28));cursor:grabbing!important;transition:none!important}
 .app-selected{outline:6px solid #FFC400!important;outline-offset:3px;animation:selpulse 1s ease-in-out infinite}
@@ -132,11 +181,14 @@ button{font-family:inherit;cursor:pointer;-webkit-user-select:none;user-select:n
     <div id="cards" class="cards"></div>
   </section>
 
+  <section id="levels" class="screen lv hidden"></section>
+
   <section id="play" class="screen hidden">
     <div class="topbar">
       <button class="tb" id="btnHome" aria-label="처음 화면">
         <svg viewBox="0 0 24 24" fill="none" stroke="#5A4A30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>처음
       </button>
+      <button class="tb lvb hidden" id="btnLevel" aria-label="수준 바꾸기"></button>
       <div class="dots" id="dots"></div>
       <button class="tb" id="btnListen" aria-label="다시 듣기">
         <svg viewBox="0 0 24 24" fill="none" stroke="#5A4A30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>다시 듣기
@@ -190,11 +242,28 @@ function settingsFor(def){
   var r = {}, a = store.acts[def.id] || {};
   (def.settings || []).forEach(function(s){
     var v = (s.key in a) ? a[s.key] : s.default;
-    var valid = (s.options || []).some(function(o){ return o.value === v; });
-    r[s.key] = valid ? v : s.default;
+    r[s.key] = validFor(s, v) ? v : s.default;
   });
   var c = common(); for (var k in c) r[k] = c[k];
+  if (hasLevels(def)) r.count = validFor(COUNT_STEP, a.count) ? a.count : COUNT_STEP.default;
   return r;
+}
+var COUNT_STEP = {key:'count', label:'문제 수', type:'stepper', min:1, max:10, step:1, default:5, unit:'문제'};
+function hasLevels(def){ return !!(def && def.levels && def.levels.length); }
+function validFor(s, v){
+  if (s.type === 'stepper') return typeof v === 'number' && isFinite(v) && v >= s.min && v <= s.max;
+  return (s.options || []).some(function(o){ return o.value === v; });
+}
+function lvSpecs(def){ return (def.settings || []).concat([COUNT_STEP]); }
+function matchLevel(def, st){
+  var a = store.acts[def.id] || {};
+  var ok = function(L){ var p = L.preset || {}; return Object.keys(p).every(function(k){ return st[k] === p[k]; }); };
+  if (a.__level) { var L0 = def.levels.filter(function(L){ return L.id === a.__level; })[0]; if (L0 && ok(L0)) return L0; }
+  return def.levels.filter(ok)[0] || null;
+}
+function levelLabel(def){
+  var L = matchLevel(def, settingsFor(def));
+  return L ? {n:L.name || '', t:L.title || ''} : {n:'직접', t:'직접 조절'};
 }
 
 /* ---------- 소리 ---------- */
@@ -370,7 +439,7 @@ var cur = null; // {def, settings, problems, results, idx, single}
 var token = 0, cleanups = [];
 App._busy = false;
 
-function show(id){ ['menu','play','result'].forEach(function(s){ $(s).classList.toggle('hidden', s !== id); }); }
+function show(id){ ['menu','levels','play','result'].forEach(function(s){ $(s).classList.toggle('hidden', s !== id); }); }
 function runCleanups(){ var c = cleanups; cleanups = []; c.forEach(function(f){ try { f(); } catch(e) { console.error(e); } }); clearSel(); }
 
 function renderMenu(){
@@ -381,7 +450,7 @@ function renderMenu(){
     b.className = 'card'; b.style.setProperty('--c', def.color || '#E8604C');
     var th = ''; try { th = def.thumb ? def.thumb() : ''; } catch(e) { console.error(e); }
     b.innerHTML = '<div class="thumb">' + th + '</div><div style="display:flex;align-items:center;gap:12px"><span class="num">' + (i + 1) + '</span><span class="ttl">' + (def.title || def.id) + '</span></div>';
-    b.addEventListener('click', function(){ sfx('pop'); start(def); });
+    b.addEventListener('click', function(){ sfx('pop'); if (hasLevels(def)) openLevels(def); else start(def); });
     box.appendChild(b);
   });
 }
@@ -393,6 +462,13 @@ function start(def, keepProblems){
   if (!probs.length) { alert('문제를 만들 수 없어요.'); return; }
   cur = {def:def, settings:s, problems:probs, results:probs.map(function(){ return {tries:0, solved:false}; }), idx:0, single:false};
   show('play');
+  var lb = $('btnLevel');
+  if (hasLevels(def)) {
+    var L = levelLabel(def);
+    lb.style.setProperty('--c', def.color || '#E8604C');
+    lb.innerHTML = '<span class="lvn">' + esc(L.n) + '</span><span class="lvt">' + esc(L.t) + '</span>';
+    lb.classList.remove('hidden');
+  } else lb.classList.add('hidden');
   $('teacherBar').classList.toggle('hidden', s.mode !== 'present');
   showProblem();
 }
@@ -512,6 +588,7 @@ function showResult(){
   h += '</div><div class="rbtns">';
   h += '<button class="rb a" id="rSame"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>같은 문제 처음부터</button>';
   h += '<button class="rb b" id="rNew"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>새 문제</button>';
+  if (hasLevels(cur.def)) h += '<button class="rb d" id="rLevel"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4V14H4zM10 20h4V9h-4zM16 20h4V4h-4z"/></svg>수준 바꾸기</button>';
   h += '<button class="rb c" id="rMenu"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>처음 화면</button></div>';
   el.innerHTML = h;
   var cols = ['#F2B705','#E8604C','#4FA3E0','#3BA55C','#B05BD6'];
@@ -535,17 +612,107 @@ function showResult(){
   $('rSame').onclick = function(){ sfx('pop'); start(cur.def, cur.problems); };
   $('rNew').onclick = function(){ sfx('pop'); start(cur.def); };
   $('rMenu').onclick = goMenu;
+  if ($('rLevel')) $('rLevel').onclick = function(){ sfx('pop'); openLevels(cur.def); };
 }
 
-function goMenu(){
+function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function stopPlay(){
   runCleanups(); token++; stopSpeak();
   $('fb').className = 'fb hidden'; App._busy = false;
   $('stage').innerHTML = '';
-  cur = null;
+}
+
+/* ---------- 수준 선택 화면 ---------- */
+var lvDef = null;
+function openLevels(def){
+  stopPlay(); cur = null; lvDef = def;
+  var el = $('levels'); el.classList.remove('compact', 'tiny');
+  el.style.setProperty('--c', def.color || '#E8604C');
+  var idx = defs.indexOf(def) + 1;
+  var h = '<div class="lv-head"><h2><i></i>' + (idx > 0 ? idx + '. ' : '') + esc(def.title || def.id) + ' <small>수준 고르기</small></h2></div>';
+  h += '<div class="lv-grid" id="lvGrid"></div>';
+  h += '<div class="lv-detail"><div class="lv-dt">세부 조절 <span class="cus" id="lvCus">직접 조절</span></div><div class="lv-rows" id="lvRows"></div></div>';
+  h += '<div class="lv-foot"><button class="home" id="lvHome"><svg viewBox="0 0 24 24" fill="none" stroke="#5A4A30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>처음</button>';
+  h += '<button class="go" id="lvGo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg>시작</button></div>';
+  el.innerHTML = h;
+  var grid = $('lvGrid');
+  def.levels.forEach(function(L){
+    var b = document.createElement('button'); b.className = 'lvc'; b.setAttribute('data-lv', L.id);
+    var th = ''; try { th = L.thumb ? L.thumb() : ''; } catch(e) { console.error(e); }
+    b.innerHTML = '<span class="lchk">' + '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+      '<span class="ln">' + esc(L.name || '') + '</span><span class="lt">' + esc(L.title || '') + '</span>' +
+      (th ? '<span class="lthumb">' + th + '</span>' : '') + (L.desc ? '<span class="ld">' + esc(L.desc) + '</span>' : '');
+    b.addEventListener('click', function(){ applyLevel(def, L); });
+    grid.appendChild(b);
+  });
+  $('lvHome').addEventListener('click', function(){ sfx('tap'); goMenu(); });
+  $('lvGo').addEventListener('click', function(){ sfx('pop'); start(def); });
+  renderLvRows(def);
+  show('levels');
+  fitLevels();
+}
+function actStore(def){ return (store.acts[def.id] = store.acts[def.id] || {}); }
+function applyLevel(def, L){
+  var a = actStore(def), p = L.preset || {};
+  Object.keys(p).forEach(function(k){ a[k] = p[k]; });
+  a.__level = L.id; save(); sfx('tap');
+  renderLvRows(def);
+}
+function setLv(def, key, v){
+  var a = actStore(def); a[key] = v; a.__level = 'custom'; save(); sfx('tap');
+  renderLvRows(def);
+}
+function renderLvRows(def){
+  var st = settingsFor(def), box = $('lvRows'); if (!box) return;
+  box.innerHTML = '';
+  lvSpecs(def).forEach(function(s){
+    var row = document.createElement('div'); row.className = 'lvr';
+    var dim = false; try { dim = typeof s.showIf === 'function' && !s.showIf(st); } catch(e) {}
+    if (dim) row.classList.add('dim');
+    row.innerHTML = '<span class="lb">' + esc(s.label) + '</span>';
+    var v = st[s.key];
+    if (s.type === 'stepper') {
+      var step = s.step || 1;
+      var w = document.createElement('div'); w.className = 'stp';
+      var fmt = function(x){ try { return s.format ? s.format(x) : x + (s.unit || ''); } catch(e) { return String(x); } };
+      w.innerHTML = '<button aria-label="줄이기">−</button><span class="sv">' + esc(fmt(v)) + '</span><button aria-label="늘리기">+</button>';
+      var m = w.children[0], pl = w.children[2];
+      m.disabled = v - step < s.min; pl.disabled = v + step > s.max;
+      m.addEventListener('click', function(){ if (v - step >= s.min) setLv(def, s.key, v - step); });
+      pl.addEventListener('click', function(){ if (v + step <= s.max) setLv(def, s.key, v + step); });
+      row.appendChild(w);
+    } else {
+      var g = document.createElement('div'); g.className = 'tg';
+      (s.options || []).forEach(function(o){
+        var b = document.createElement('button'); b.textContent = o.label;
+        if (o.value === v) b.className = 'on';
+        b.addEventListener('click', function(){ if (o.value !== v) setLv(def, s.key, o.value); });
+        g.appendChild(b);
+      });
+      row.appendChild(g);
+    }
+    box.appendChild(row);
+  });
+  var L = matchLevel(def, st);
+  Array.prototype.forEach.call($('lvGrid').children, function(c){ c.classList.toggle('on', !!L && c.getAttribute('data-lv') === L.id); });
+  $('lvCus').classList.toggle('on', !L);
+}
+function fitLevels(){
+  var el = $('levels'); if (el.classList.contains('hidden')) return;
+  el.classList.remove('compact', 'tiny');
+  if (el.scrollHeight > el.clientHeight + 1) el.classList.add('compact');
+  if (el.scrollHeight > el.clientHeight + 1) { el.classList.remove('compact'); el.classList.add('tiny'); }
+}
+window.addEventListener('resize', function(){ fitLevels(); });
+
+function goMenu(){
+  stopPlay();
+  cur = null; lvDef = null;
   show('menu');
 }
 
 $('btnHome').addEventListener('click', function(){ sfx('tap'); goMenu(); });
+$('btnLevel').addEventListener('click', function(){ if (!cur) return; sfx('tap'); openLevels(cur.def); });
 $('btnListen').addEventListener('click', function(){
   if (!cur) return; sfx('tap');
   try { speak(cur.def.promptText ? cur.def.promptText(cur.problems[cur.idx], cur.settings) : ''); } catch(e) { console.error(e); }
@@ -573,9 +740,13 @@ function openSettings(){
   var body = $('setBody'); body.innerHTML = '';
   var t = document.createElement('div'); t.className = 'sec-t'; t.innerHTML = '<i></i>공통'; body.appendChild(t);
   var c = common();
-  COMMON.forEach(function(s){ body.appendChild(chipRow(s.label, s, c[s.key], function(v){ store.common[s.key] = v; save(); })); });
+  var anyLv = defs.some(hasLevels);
+  COMMON.forEach(function(s){
+    var lab = (s.key === 'count' && anyLv) ? '문제 수<br><small style="font-size:13px;color:#9A8A70">(수준별 활동은 수준 화면에서)</small>' : s.label;
+    body.appendChild(chipRow(lab, s, c[s.key], function(v){ store.common[s.key] = v; save(); }));
+  });
   defs.forEach(function(def, i){
-    if (!def.settings || !def.settings.length) return;
+    if (!def.settings || !def.settings.length || hasLevels(def)) return;
     var st = settingsFor(def);
     var h = document.createElement('div'); h.className = 'sec-t'; h.style.setProperty('--c', def.color || '#E8604C');
     h.innerHTML = '<i></i>' + (i + 1) + '. ' + (def.title || def.id); body.appendChild(h);
@@ -618,12 +789,13 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   'use strict';
 
   var COLORS = [
-    { name: '빨간색', base: '#E8604C', dark: '#A8372A', light: '#F6B3A8' },
-    { name: '노란색', base: '#F5C518', dark: '#B48A00', light: '#FBE58A' },
-    { name: '파란색', base: '#4FA3E0', dark: '#1F6DAA', light: '#B3D7F2' },
-    { name: '초록색', base: '#3FAE5A', dark: '#217A38', light: '#A9DDB4' }
+    { name: '빨간색', obj: '빨간색을', base: '#E8604C', dark: '#A8372A', light: '#F6B3A8', dot: 'w' },
+    { name: '노란색', obj: '노란색을', base: '#F5C518', dark: '#B48A00', light: '#FBE58A', dot: 'k' },
+    { name: '파란색', obj: '파란색을', base: '#4FA3E0', dark: '#1F6DAA', light: '#B3D7F2', dot: 'w' },
+    { name: '초록색', obj: '초록색을', base: '#3FAE5A', dark: '#217A38', light: '#A9DDB4', dot: 'w' }
   ];
   var KOR = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+  var COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
   var DOTS = {
     1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8],
     6: [0, 2, 3, 5, 6, 8], 7: [0, 2, 3, 4, 5, 6, 8], 8: [0, 1, 2, 3, 5, 6, 7, 8],
@@ -632,9 +804,12 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
 
   var CSS = [
     '.a1-wrap{display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;padding:1.5vmin 2vmin;gap:2vmin;user-select:none;-webkit-user-select:none;touch-action:manipulation}',
-    '.a1-top{flex:0 0 30%;min-height:0;display:flex;align-items:center;justify-content:center;gap:3vmin}',
-    '.a1-cardbox{height:min(100%,34vmin);max-width:100%;flex:0 1 auto;aspect-ratio:1/1;perspective:900px;position:relative}',
+    '.a1-top{flex:0 0 32%;min-height:0;display:flex;align-items:center;justify-content:center;gap:3vmin}',
+    '.a1-top.a1-tall{flex-basis:38%}',
+    '.a1-cardbox{height:min(100%,36vmin);max-width:100%;flex:0 1 auto;aspect-ratio:1/1;perspective:900px;position:relative}',
+    '.a1-tall .a1-cardbox{height:min(100%,42vmin)}',
     '.a1-cardbox.both{aspect-ratio:2.1/1}',
+    '.a1-cardbox.a1-countable{cursor:pointer}',
     '.a1-flip{position:absolute;inset:0;transition:transform .6s;transform-style:preserve-3d}',
     '.a1-flip.a1-hidden{transform:rotateY(180deg)}',
     '.a1-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;gap:4%}',
@@ -643,23 +818,31 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     '.a1-cardbox.both .a1-q{aspect-ratio:auto;width:100%}',
     '.a1-circle{height:100%;aspect-ratio:1/1;border-radius:50%;border:1vmin solid #1d1d1d;box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 1vmin 0 rgba(0,0,0,.18)}',
     '.a1-num{font-weight:900;color:#1d1d1d;line-height:1;font-family:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}',
-    '.a1-dotgrid{position:absolute;inset:20%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}',
-    '.a1-dotgrid i{display:block;width:62%;aspect-ratio:1/1;border-radius:50%;background:#1d1d1d}',
+    '.a1-dotgrid{position:absolute;inset:15%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}',
+    '.a1-dotgrid i{display:block;width:86%;aspect-ratio:1/1;border-radius:50%;background:#1d1d1d;box-sizing:border-box;transition:transform .2s}',
+    '.a1-dotgrid.w i{background:#fff;border:0.8vmin solid #1d1d1d}',
+    '.a1-dotgrid i.a1-pop{transform:scale(1.45);background:#FF9800 !important}',
     '.a1-dotsq{height:100%;aspect-ratio:1/1;border-radius:20%;border:1vmin solid #1d1d1d;box-sizing:border-box;position:relative;box-shadow:0 1vmin 0 rgba(0,0,0,.18)}',
     '.a1-dotsq .a1-dotgrid{inset:14%}',
     '.a1-peek{white-space:nowrap;flex:0 0 auto;min-width:64px;min-height:64px;padding:1.2vmin 2.4vmin;border-radius:2vmin;border:0.4vmin solid #4B5363;background:#fff;font-size:clamp(18px,3vmin,30px);font-weight:700;color:#333;cursor:pointer;font-family:inherit}',
     '.a1-peek:active{transform:scale(.96)}',
-    '.a1-board{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vmin}',
-    '.a1-row{flex:1 1 0;max-height:18vmin;min-height:64px;display:flex;gap:1vmin;padding:1vmin;border-radius:2vmin;box-sizing:border-box;position:relative}',
-    '.a1-cell{flex:1 1 0;min-width:0;border-radius:1.4vmin;background:rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;font-weight:800;color:#1d1d1d;font-size:clamp(20px,4.6vmin,52px);cursor:pointer;position:relative;overflow:visible;transition:background .15s,transform .1s}',
+    '.a1-board{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.6vmin}',
+    '.a1-row{flex:1 1 0;min-height:64px;width:100%;display:flex;gap:1vmin;padding:1vmin;border-radius:2vmin;box-sizing:border-box;position:relative}',
+    '.a1-cell{flex:1 1 0;min-width:0;border-radius:1.4vmin;background:rgba(255,255,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;font-weight:800;color:#1d1d1d;cursor:pointer;position:relative;overflow:visible;transition:background .15s,transform .1s;line-height:1}',
     '.a1-cell:active{transform:scale(.95)}',
+    '.a1-cell .a1-cdots{position:relative;height:62%;aspect-ratio:1/1;max-width:90%}',
+    '.a1-cell.a1-both .a1-cdots{height:46%}',
+    '.a1-cell .a1-cdots .a1-dotgrid{inset:4%}',
+    '.a1-cell .a1-cdots .a1-dotgrid i{width:72%}',
     '.a1-cell.a1-bad{background:#E53935 !important;color:#fff;animation:a1-shake .35s}',
     '@keyframes a1-shake{0%,100%{translate:0}25%{translate:-6px}75%{translate:6px}}',
     '.a1-row.a1-glow{outline:0.9vmin solid #FFEB3B;box-shadow:0 0 0 1.8vmin rgba(255,235,59,.45);animation:a1-glowk 1s ease-in-out infinite}',
     '@keyframes a1-glowk{0%,100%{box-shadow:0 0 0 0.6vmin rgba(255,235,59,.35)}50%{box-shadow:0 0 0 2.4vmin rgba(255,235,59,.7)}}',
+    '.a1-row.a1-win{animation:a1-wink .25s ease-in-out 3}',
+    '@keyframes a1-wink{0%,100%{filter:none}50%{filter:brightness(1.35)}}',
     '.a1-cell.a1-blink{animation:a1-blinkk .7s ease-in-out infinite}',
-    '@keyframes a1-blinkk{0%,100%{background:rgba(255,255,255,.45)}50%{background:#fff;box-shadow:0 0 0 0.6vmin #1d1d1d inset}}',
-    '.a1-cyl{position:absolute;left:50%;bottom:8%;width:56%;max-width:9vmin;height:84%;transform:translateX(-50%);pointer-events:none;z-index:5}',
+    '@keyframes a1-blinkk{0%,100%{background:rgba(255,255,255,.45)}50%{background:#fff;box-shadow:0 0 0 0.8vmin #1d1d1d inset}}',
+    '.a1-cyl{position:absolute;left:50%;bottom:8%;width:56%;max-width:11vmin;height:84%;transform:translateX(-50%);pointer-events:none;z-index:5}',
     '.a1-cyl .a1-body{position:absolute;left:0;right:0;top:12%;bottom:0;border-radius:0 0 50% 50%/0 0 22% 22%;border:0.3vmin solid rgba(0,0,0,.45);border-top:none;box-sizing:border-box}',
     '.a1-cyl .a1-cap{position:absolute;left:0;right:0;top:0;height:24%;border-radius:50%;border:0.3vmin solid rgba(0,0,0,.45);box-sizing:border-box}',
     '.a1-cyl.a1-drop{animation:a1-dropk .65s cubic-bezier(.3,.0,.5,1) both}',
@@ -693,49 +876,76 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     return a;
   }
 
-  function dotGrid(n) {
-    var g = el('div', 'a1-dotgrid');
+  function opt(v, d) { return (v === undefined || v === null || v === '') ? d : v; }
+  function clampInt(v, lo, hi, d) {
+    var n = Math.round(Number(opt(v, d)));
+    if (isNaN(n)) n = d;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  // read & normalise settings
+  function conf(s) {
+    s = s || {};
+    var task = opt(s.task, 'both');
+    if (task !== 'color' && task !== 'number') task = 'both';
+    var shape = opt(s.shape, 'num');
+    if (shape !== 'dot' && shape !== 'both') shape = 'num';
+    var cell = opt(s.cell, 'num');
+    if (cell !== 'dot' && cell !== 'both') cell = 'num';
+    return {
+      task: task,
+      colors: task === 'number' ? 1 : clampInt(s.colors, 1, 4, 4),
+      max: clampInt(s.max, 2, 9, 9),
+      shape: shape,
+      cell: cell,
+      memory: String(opt(s.memory, 'off')) === 'on'
+    };
+  }
+
+  function dotGrid(n, tone) {
+    var g = el('div', 'a1-dotgrid' + (tone === 'w' ? ' w' : ''));
     var on = DOTS[n] || [];
     for (var i = 0; i < 9; i++) {
       var d = document.createElement('i');
       if (on.indexOf(i) < 0) d.style.visibility = 'hidden';
+      else d.className = 'a1-on';
       g.appendChild(d);
     }
     return g;
   }
 
-  // card face: circle (number or dots) + optional dot square for "both"
-  function buildFront(problem, shape, big) {
+  // card face. task color → plain colour circle
+  function buildFront(problem, shape) {
     var col = COLORS[problem.c];
     var face = el('div', 'a1-face a1-front');
     var circle = el('div', 'a1-circle');
     circle.style.background = col.base;
-    if (shape === 'dot') {
-      circle.appendChild(dotGrid(problem.n));
-    } else {
-      var num = el('div', 'a1-num', String(problem.n));
-      num.style.fontSize = big ? '52vmin' : '22vmin';
-      circle.appendChild(num);
+    if (problem.task !== 'color') {
+      if (shape === 'dot') {
+        circle.appendChild(dotGrid(problem.n, col.dot));
+      } else {
+        circle.appendChild(el('div', 'a1-num', String(problem.n)));
+      }
     }
     face.appendChild(circle);
-    if (shape === 'both') {
+    if (problem.task !== 'color' && shape === 'both') {
       var sq = el('div', 'a1-dotsq');
       sq.style.background = col.light;
-      sq.appendChild(dotGrid(problem.n));
+      sq.appendChild(dotGrid(problem.n, 'k'));
       face.appendChild(sq);
     }
     return face;
   }
 
-  function buildCard(problem, shape, big) {
-    var box = el('div', 'a1-cardbox' + (shape === 'both' ? ' both' : ''));
+  function buildCard(problem, shape) {
+    var both = problem.task !== 'color' && shape === 'both';
+    var box = el('div', 'a1-cardbox' + (both ? ' both' : ''));
     var flip = el('div', 'a1-flip');
-    flip.appendChild(buildFront(problem, shape, big));
+    flip.appendChild(buildFront(problem, shape));
     var back = el('div', 'a1-face a1-back');
     back.appendChild(el('div', 'a1-q', '?'));
     flip.appendChild(back);
     box.appendChild(flip);
-    // number font scales with card height
     requestAnimationFrame(function () {
       var h = box.getBoundingClientRect().height;
       var num = box.querySelector('.a1-num');
@@ -757,11 +967,94 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     return c;
   }
 
-  function promptText(problem) {
-    return COLORS[problem.c].name + ', ' + KOR[problem.n];
+  function promptText(problem, settings) {
+    var cf = conf(settings);
+    var col = COLORS[problem.c];
+    if (problem.task === 'color') return col.obj + ' 찾아요';
+    var dotOnly = cf.shape === 'dot';
+    if (problem.task === 'number') {
+      return dotOnly ? '점을 세어 보고, 같은 수를 찾아요' : KOR[problem.n] + '를 찾아요';
+    }
+    return dotOnly ? col.name + ', 점을 세어 봐요' : col.name + ', ' + KOR[problem.n];
   }
 
-  function opt(v, d) { return (v === undefined || v === null || v === '') ? d : v; }
+  function correctSay(problem) {
+    var col = COLORS[problem.c];
+    if (problem.task === 'color') return col.name + ', 맞았어요!';
+    if (problem.task === 'number') return KOR[problem.n] + ', 맞았어요!';
+    return col.name + ' ' + KOR[problem.n] + ', 맞았어요!';
+  }
+
+  // ---------- level thumbnails ----------
+  var TC = ['#E8604C', '#F5C518', '#4FA3E0', '#3FAE5A'];
+  function dotsSvg(cx, cy, r, n, fill, stroke) {
+    var on = DOTS[n] || [], out = '', step = r * 0.55, dr = r * 0.17;
+    for (var k = 0; k < on.length; k++) {
+      var i = on[k], x = cx + ((i % 3) - 1) * step, y = cy + (Math.floor(i / 3) - 1) * step;
+      out += '<circle cx="' + x + '" cy="' + y + '" r="' + dr + '" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="1.5"' : '') + '/>';
+    }
+    return out;
+  }
+  function levelThumb(o) {
+    // o: {rows, cells, card:'color'|'dot'|'num', ci, n, cellMode:'none'|'num'|'dot', memory}
+    var s = '<svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">';
+    var cx = 34, cy = 70, r = 24, ci = o.ci;
+    if (o.memory) {
+      s += '<rect x="10" y="46" width="48" height="48" rx="10" fill="#9EA7B8" stroke="#4B5363" stroke-width="3"/>' +
+        '<text x="34" y="81" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" font-family="sans-serif">?</text>';
+    } else {
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + TC[ci] + '" stroke="#1d1d1d" stroke-width="3"/>';
+      if (o.card === 'dot') s += dotsSvg(cx, cy, r, o.n, ci === 1 ? '#1d1d1d' : '#fff', ci === 1 ? null : '#1d1d1d');
+      if (o.card === 'num') s += '<text x="' + cx + '" y="' + (cy + 10) + '" text-anchor="middle" font-size="28" font-weight="900" fill="#1d1d1d" font-family="sans-serif">' + o.n + '</text>';
+    }
+    var x0 = 70, w = 122, gap = 6, rh = Math.min(26, (110 - gap * (o.rows - 1)) / o.rows);
+    var top = 70 - (rh * o.rows + gap * (o.rows - 1)) / 2;
+    for (var rI = 0; rI < o.rows; rI++) {
+      var y = top + rI * (rh + gap), rc = o.rows === 1 ? TC[ci] : TC[rI];
+      s += '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + rh + '" rx="4" fill="' + rc + '"/>';
+      var cw = (w - 4 - 2 * (o.cells - 1)) / o.cells;
+      for (var k = 0; k < o.cells; k++) {
+        var cxk = x0 + 2 + k * (cw + 2), cyk = y + 2, chh = rh - 4;
+        s += '<rect x="' + cxk + '" y="' + cyk + '" width="' + cw + '" height="' + chh + '" rx="2" fill="#fff" fill-opacity=".55"/>';
+        var mid = cxk + cw / 2, midy = cyk + chh / 2;
+        if (o.cellMode === 'num' && chh >= 10) s += '<text x="' + mid + '" y="' + (midy + chh * 0.22) + '" text-anchor="middle" font-size="' + Math.min(chh * 0.62, cw * 0.8) + '" font-weight="800" fill="#1d1d1d" font-family="sans-serif">' + (k + 1) + '</text>';
+        if (o.cellMode === 'dot') s += dotsSvg(mid, midy, Math.min(cw, chh) * 0.48, k + 1, '#1d1d1d');
+      }
+      var hit = (o.rows === 1 || rI === (o.hitRow != null ? o.hitRow : ci));
+      if (hit && o.hit != null) {
+        var hx = x0 + 2 + (o.hit) * (cw + 2) + cw / 2;
+        s += '<rect x="' + (hx - 5) + '" y="' + (y - 6) + '" width="10" height="' + (rh - 2) + '" rx="2" fill="' + (o.rows === 1 ? '#555' : '#333') + '" fill-opacity=".85"/>';
+      }
+    }
+    return s + '</svg>';
+  }
+
+  var LEVELS = [
+    { id: 'l1', name: '1단계', title: '색만 찾기 (2색)', desc: '같은 색 줄을 아무 칸이나 눌러요',
+      preset: { task: 'color', colors: 2, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 2, cells: 5, card: 'color', ci: 1, cellMode: 'none', hit: 2 }); } },
+    { id: 'l2', name: '2단계', title: '색만 찾기 (4색)', desc: '네 가지 색 중에서 같은 색 줄을 찾아요',
+      preset: { task: 'color', colors: 4, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 4, cells: 5, card: 'color', ci: 2, cellMode: 'none', hit: 1 }); } },
+    { id: 'l3', name: '3단계', title: '점 세어 누르기', desc: '굵은 점과 같은 점 칸을 눌러요 (1~5)',
+      preset: { task: 'number', colors: 1, max: 5, shape: 'dot', cell: 'dot', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 1, cells: 5, card: 'dot', ci: 3, n: 3, cellMode: 'dot' }); } },
+    { id: 'l4', name: '4단계', title: '점 보고 숫자 누르기', desc: '점을 세고 같은 숫자 칸을 눌러요 (1~5)',
+      preset: { task: 'number', colors: 1, max: 5, shape: 'dot', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 1, cells: 5, card: 'dot', ci: 2, n: 4, cellMode: 'num' }); } },
+    { id: 'l5', name: '5단계', title: '색 + 점 (1~5)', desc: '노란 점 4개 → 노란 줄의 4',
+      preset: { task: 'both', colors: 2, max: 5, shape: 'dot', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 2, cells: 5, card: 'dot', ci: 1, n: 4, cellMode: 'num', hit: 3 }); } },
+    { id: 'l6', name: '6단계', title: '색 + 점 (1~9)', desc: '네 가지 색, 점 1~9',
+      preset: { task: 'both', colors: 4, max: 9, shape: 'dot', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 4, cells: 9, card: 'dot', ci: 0, n: 6, cellMode: 'num', hit: 5 }); } },
+    { id: 'l7', name: '7단계', title: '색 + 숫자', desc: '색과 숫자를 보고 칸을 찾아요 (1~9)',
+      preset: { task: 'both', colors: 4, max: 9, shape: 'num', cell: 'num', memory: 'off', count: 5 },
+      thumb: function () { return levelThumb({ rows: 4, cells: 9, card: 'num', ci: 1, n: 7, cellMode: 'num', hit: 6 }); } },
+    { id: 'l8', name: '8단계', title: '기억해서 찾기', desc: '카드가 3초 뒤 가려져요',
+      preset: { task: 'both', colors: 4, max: 9, shape: 'num', cell: 'num', memory: 'on', count: 5 },
+      thumb: function () { return levelThumb({ rows: 4, cells: 9, card: 'num', ci: 1, n: 7, cellMode: 'num', memory: true }); } }
+  ];
 
   App.register({
     id: 'color-number',
@@ -769,158 +1062,236 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     color: '#F5C518',
     thumb: function () {
       var rows = '';
-      var cols = ['#E8604C', '#F5C518', '#4FA3E0', '#3FAE5A'];
       for (var r = 0; r < 4; r++) {
         var y = 70 + r * 17;
-        rows += '<rect x="60" y="' + y + '" width="130" height="14" rx="3" fill="' + cols[r] + '"/>';
+        rows += '<rect x="60" y="' + y + '" width="130" height="14" rx="3" fill="' + TC[r] + '"/>';
         for (var k = 0; k < 5; k++) {
           rows += '<rect x="' + (63 + k * 25.4) + '" y="' + (y + 2) + '" width="22" height="10" rx="2" fill="#fff" fill-opacity=".5"/>';
         }
       }
       return '<svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">' +
         '<rect x="8" y="10" width="44" height="60" rx="8" fill="#2B2F3A"/>' +
-        '<circle cx="30" cy="40" r="17" fill="#F5C518" stroke="#1d1d1d" stroke-width="3"/>' +
-        '<text x="30" y="47" text-anchor="middle" font-size="20" font-weight="900" fill="#1d1d1d" font-family="sans-serif">4</text>' +
+        '<circle cx="30" cy="40" r="17" fill="#3FAE5A" stroke="#1d1d1d" stroke-width="3"/>' +
+        dotsSvg(30, 40, 17, 4, '#fff', '#1d1d1d') +
         rows +
-        '<rect x="139" y="66" width="12" height="16" rx="2" fill="#B48A00" stroke="#1d1d1d" stroke-width="1"/>' +
-        '<ellipse cx="145" cy="66" rx="6" ry="2.5" fill="#FBE58A" stroke="#1d1d1d" stroke-width="1"/>' +
+        '<rect x="139" y="117" width="12" height="16" rx="2" fill="#217A38" stroke="#1d1d1d" stroke-width="1"/>' +
+        '<ellipse cx="145" cy="117" rx="6" ry="2.5" fill="#A9DDB4" stroke="#1d1d1d" stroke-width="1"/>' +
         '<text x="120" y="38" text-anchor="middle" font-size="22" font-weight="800" fill="#444" font-family="sans-serif">색 + 수</text>' +
         '</svg>';
     },
     settings: [
-      { key: 'colors', label: '색 개수', options: [{ value: 2, label: '2색' }, { value: 3, label: '3색' }, { value: 4, label: '4색' }], default: 4 },
-      { key: 'max', label: '수 범위', options: [{ value: 5, label: '1~5' }, { value: 9, label: '1~9' }], default: 9 },
-      { key: 'shape', label: '수 모양', options: [{ value: 'num', label: '숫자' }, { value: 'dot', label: '점' }, { value: 'both', label: '숫자+점' }], default: 'num' },
+      { key: 'task', label: '활동', options: [{ value: 'color', label: '색만 찾기' }, { value: 'number', label: '수만 찾기' }, { value: 'both', label: '색과 수' }], default: 'both' },
+      { key: 'colors', label: '색 개수', type: 'stepper', min: 1, max: 4, step: 1, default: 4, unit: '색', format: function (v) { return v + '색'; },
+        showIf: function (s) { return opt(s.task, 'both') !== 'number'; } },
+      { key: 'max', label: '수 범위(칸 수)', type: 'stepper', min: 2, max: 9, step: 1, default: 9, format: function (v) { return '1~' + v; } },
+      { key: 'shape', label: '카드 수 모양', options: [{ value: 'dot', label: '굵은 점' }, { value: 'num', label: '숫자' }, { value: 'both', label: '점+숫자' }], default: 'num',
+        showIf: function (s) { return opt(s.task, 'both') !== 'color'; } },
+      { key: 'cell', label: '칸 표시', options: [{ value: 'num', label: '숫자' }, { value: 'dot', label: '점' }, { value: 'both', label: '둘 다' }], default: 'num',
+        showIf: function (s) { return opt(s.task, 'both') !== 'color'; } },
       { key: 'memory', label: '기억하기', options: [{ value: 'off', label: '끔' }, { value: 'on', label: '켬' }], default: 'off' }
     ],
+    levels: LEVELS,
 
     makeRound: function (settings, count) {
-      var nc = Number(opt(settings && settings.colors, 4));
-      var max = Number(opt(settings && settings.max, 9));
-      nc = Math.max(1, Math.min(4, nc));
-      max = Math.max(1, Math.min(9, max));
+      var cf = conf(settings);
+      count = Math.max(1, Number(count) || Number(settings && settings.count) || 5);
       var all = [];
-      for (var c = 0; c < nc; c++) for (var n = 1; n <= max; n++) all.push({ c: c, n: n, colors: nc, max: max });
-      var pool = shuffle(all);
-      var out = [];
-      // avoid same color twice in a row where possible
+      if (cf.task === 'color') {
+        for (var c = 0; c < cf.colors; c++) all.push({ c: c, n: null });
+      } else if (cf.task === 'number') {
+        for (var n = 1; n <= cf.max; n++) all.push({ c: -1, n: n });
+      } else {
+        for (var c2 = 0; c2 < cf.colors; c2++) for (var n2 = 1; n2 <= cf.max; n2++) all.push({ c: c2, n: n2 });
+      }
+      var key = function (p) { return cf.task === 'color' ? p.c : (cf.task === 'number' ? p.n : p.c + ':' + p.n); };
+      var pool = shuffle(all), out = [];
       while (out.length < count) {
         if (!pool.length) pool = shuffle(all);
-        var pick = 0;
-        var last = out[out.length - 1];
+        var pick = 0, last = out[out.length - 1];
         if (last) {
-          for (var i = 0; i < pool.length; i++) if (pool[i].c !== last.c) { pick = i; break; }
+          for (var i = 0; i < pool.length; i++) {
+            var p = pool[i];
+            var differs = key(p) !== key(last) && (cf.task !== 'both' || cf.colors === 1 || p.c !== last.c);
+            if (differs) { pick = i; break; }
+          }
         }
-        out.push(pool.splice(pick, 1)[0]);
+        var item = pool.splice(pick, 1)[0];
+        var c3 = item.c;
+        if (cf.task === 'number') c3 = Math.floor(Math.random() * 4);
+        out.push({ task: cf.task, c: c3, n: item.n, colors: cf.colors, max: cf.max });
       }
       return out;
     },
 
-    promptText: function (problem) { return promptText(problem); },
+    promptText: function (problem, settings) { return promptText(problem, settings); },
 
     render: function (stage, problem, ctx) {
       injectCSS();
-      var s = ctx.settings || {};
-      var shape = opt(s.shape, 'num');
-      var memory = opt(s.memory, 'off') === 'on';
-      var nc = problem.colors || Number(opt(s.colors, 4));
-      var max = problem.max || Number(opt(s.max, 9));
+      var cf = conf(ctx.settings);
+      var task = problem.task || cf.task;
+      var nc = task === 'number' ? 1 : (problem.colors || cf.colors);
+      var max = problem.max || cf.max;
       var tries = ctx.tries || 0;
       var locked = false;
       var timers = [];
       function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
       if (ctx.onCleanup) ctx.onCleanup(function () { timers.forEach(clearTimeout); timers = []; });
+      var say = function (t) { if (ctx.speak) ctx.speak(t); };
+      var sfx = function (n) { if (ctx.sfx) ctx.sfx(n); };
 
       var wrap = el('div', 'a1-wrap');
-      var top = el('div', 'a1-top');
-      var card = buildCard(problem, shape, false);
+      var top = el('div', 'a1-top' + (nc <= 2 ? ' a1-tall' : ''));
+      var card = buildCard(problem, cf.shape);
       top.appendChild(card.box);
 
-      if (memory) {
+      var hidden = false;
+      if (cf.memory) {
         var peek = el('button', 'a1-peek', '카드 다시 보기');
         peek.type = 'button';
         peek.style.visibility = 'hidden';
         var hideTimer = null;
         var hideCard = function () {
           card.flip.classList.add('a1-hidden');
+          hidden = true;
           peek.style.visibility = 'visible';
         };
         peek.addEventListener('click', function () {
-          if (ctx.sfx) ctx.sfx('tap');
+          sfx('tap');
           card.flip.classList.remove('a1-hidden');
+          hidden = false;
           peek.style.visibility = 'hidden';
-          if (ctx.speak) ctx.speak(promptText(problem));
+          say(promptText(problem, ctx.settings));
           clearTimeout(hideTimer);
           hideTimer = later(hideCard, 3000);
         });
         hideTimer = later(hideCard, 3000);
         top.appendChild(peek);
       }
+
+      // tap card → count dots one by one
+      var hasDots = task !== 'color' && (cf.shape === 'dot' || cf.shape === 'both');
+      if (hasDots) {
+        card.box.classList.add('a1-countable');
+        var counting = false;
+        card.box.addEventListener('click', function () {
+          if (counting || hidden) return;
+          counting = true;
+          var grid = card.box.querySelector('.a1-front .a1-dotgrid');
+          var dots = grid ? grid.querySelectorAll('i.a1-on') : [];
+          var k = 0;
+          var step = function () {
+            if (k > 0 && dots[k - 1]) dots[k - 1].classList.remove('a1-pop');
+            if (k >= dots.length) {
+              later(function () { say('모두 ' + COUNT[dots.length] + '!'); counting = false; }, 150);
+              return;
+            }
+            dots[k].classList.add('a1-pop');
+            sfx('tap');
+            say(COUNT[k + 1]);
+            k++;
+            later(step, 750);
+          };
+          step();
+        });
+      }
       wrap.appendChild(top);
 
+      // board
       var board = el('div', 'a1-board');
+      var rowVmin = nc === 1 ? 34 : nc === 2 ? 26 : nc === 3 ? 20 : 17;
+      var cellFont = Math.round(rowVmin * 0.55);
       var targetRow = null, targetCell = null;
-      for (var c = 0; c < nc; c++) {
-        var col = COLORS[c];
+      for (var r = 0; r < nc; r++) {
+        var ci = task === 'number' ? problem.c : r;
+        var col = COLORS[ci];
         var row = el('div', 'a1-row');
         row.style.background = col.base;
-        row.dataset.c = c;
+        row.style.maxHeight = rowVmin + 'vmin';
+        row.style.maxWidth = 'min(100%,' + Math.round(max * rowVmin * 1.25 + 2) + 'vmin)';
+        row.dataset.c = ci;
         for (var n = 1; n <= max; n++) {
-          var cell = el('div', 'a1-cell', String(n));
-          cell.dataset.c = c;
+          var cell = el('div', 'a1-cell');
+          cell.dataset.c = ci;
           cell.dataset.n = n;
           cell.setAttribute('role', 'button');
-          cell.setAttribute('aria-label', col.name + ' ' + n);
+          if (task !== 'color') {
+            cell.setAttribute('aria-label', col.name + ' ' + n);
+            if (cf.cell === 'num' || cf.cell === 'both') {
+              var num = el('span', 'a1-cnum', String(n));
+              num.style.fontSize = 'clamp(20px,' + (cf.cell === 'both' ? Math.round(cellFont * 0.7) : cellFont) + 'vmin,140px)';
+              cell.appendChild(num);
+            }
+            if (cf.cell === 'dot' || cf.cell === 'both') {
+              if (cf.cell === 'both') cell.classList.add('a1-both');
+              var cd = el('div', 'a1-cdots');
+              cd.appendChild(dotGrid(n, 'k'));
+              cell.appendChild(cd);
+            }
+          } else {
+            cell.setAttribute('aria-label', col.name);
+          }
           row.appendChild(cell);
-          if (c === problem.c && n === problem.n) targetCell = cell;
+          if (ci === problem.c && (task === 'color' || n === problem.n)) {
+            if (!targetCell) targetCell = cell;
+          }
         }
-        if (c === problem.c) targetRow = row;
+        if (ci === problem.c) targetRow = row;
         board.appendChild(row);
       }
       wrap.appendChild(board);
       stage.appendChild(wrap);
 
       // hints
-      if (tries >= 2 && targetRow) targetRow.classList.add('a1-glow');
-      if (tries >= 3 && targetCell) targetCell.classList.add('a1-blink');
+      if (task === 'number') {
+        if (tries >= 2 && targetCell) targetCell.classList.add('a1-blink');
+      } else {
+        if (tries >= 2 && targetRow) targetRow.classList.add('a1-glow');
+        if (task === 'both' && tries >= 3 && targetCell) targetCell.classList.add('a1-blink');
+      }
 
       board.addEventListener('click', function (ev) {
         var cell = ev.target.closest && ev.target.closest('.a1-cell');
         if (!cell || locked) return;
         locked = true;
         var tc = Number(cell.dataset.c), tn = Number(cell.dataset.n);
-        if (tc === problem.c && tn === problem.n) {
-          if (ctx.sfx) ctx.sfx('tap');
-          cell.classList.remove('a1-blink');
-          if (targetRow) targetRow.classList.remove('a1-glow');
+        var colorOk = tc === problem.c;
+        var numOk = task === 'color' || tn === problem.n;
+        if (colorOk && numOk) {
+          sfx('tap');
+          board.querySelectorAll('.a1-blink').forEach(function (x) { x.classList.remove('a1-blink'); });
+          var rowEl = cell.parentNode;
+          rowEl.classList.remove('a1-glow');
+          if (task === 'color') rowEl.classList.add('a1-win');
           var cyl = cylinder(COLORS[problem.c]);
           cyl.classList.add('a1-drop');
           cell.appendChild(cyl);
-          later(function () { if (ctx.sfx) ctx.sfx('snap'); }, 450);
-          later(function () {
-            ctx.correct({ say: COLORS[problem.c].name + ' ' + KOR[problem.n] + ', 맞았어요!' });
-          }, 750);
+          later(function () { sfx('snap'); }, 450);
+          later(function () { ctx.correct({ say: correctSay(problem) }); }, 800);
         } else {
-          if (ctx.sfx) ctx.sfx('bad');
+          sfx('bad');
           cell.classList.add('a1-bad');
-          var colorWrong = tc !== problem.c, numWrong = tn !== problem.n;
-          var say = colorWrong && numWrong ? '색과 숫자를 다시 봐요' : (colorWrong ? '색을 다시 봐요' : '숫자를 다시 봐요');
-          later(function () { ctx.wrong({ say: say }); }, 450);
+          var dotWord = cf.shape === 'dot';
+          var msg;
+          if (task === 'color') msg = '색을 다시 봐요';
+          else if (task === 'number') msg = dotWord ? '점의 개수를 다시 세어 봐요' : '숫자를 다시 봐요';
+          else if (!colorOk && !numOk) msg = dotWord ? '색과 점의 개수를 다시 봐요' : '색과 숫자를 다시 봐요';
+          else if (!colorOk) msg = '색을 다시 봐요';
+          else msg = dotWord ? '점의 개수를 다시 세어 봐요' : '숫자를 다시 봐요';
+          later(function () { ctx.wrong({ say: msg }); }, 450);
         }
       });
 
-      if (ctx.speak) ctx.speak(promptText(problem));
+      say(promptText(problem, ctx.settings));
     },
 
     renderPresent: function (stage, problem, ctx) {
       injectCSS();
-      var s = ctx.settings || {};
-      var shape = opt(s.shape, 'num');
+      var cf = conf(ctx.settings);
       var wrap = el('div', 'a1-present');
-      var card = buildCard(problem, shape, true);
+      var card = buildCard(problem, cf.shape);
       wrap.appendChild(card.box);
       stage.appendChild(wrap);
-      if (ctx.speak) ctx.speak(promptText(problem));
+      if (ctx.speak) ctx.speak(promptText(problem, ctx.settings));
     }
   });
 })();
