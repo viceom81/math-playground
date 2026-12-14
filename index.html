@@ -341,6 +341,7 @@ function pickVoice(){
 }
 try { if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } } catch(e) {}
 function speak(text){
+  if (App.fixJosa) text = App.fixJosa(text);
   if (!text || !common().voice) return;
   try {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
@@ -477,7 +478,7 @@ function runCleanups(){ var c = cleanups; cleanups = []; c.forEach(function(f){ 
 
 var ACT_NUM = {'color-number':1,'cookie-board':2,'arrow-rods':3,'pattern-snail':4,'snowman-buttons':5,'color-arrow-code':6,'arrow-plates':7,'number-hunt':8,'caterpillar-dots':9,'pose-copy':10};
 var ACT_GROUP = {'color-number':'num','cookie-board':'num','number-hunt':'num','caterpillar-dots':'num','arrow-rods':'dir','color-arrow-code':'dir','arrow-plates':'dir','pattern-snail':'pat','snowman-buttons':'pat','pose-copy':'pat'};
-var MENU_TABS = [{k:'all',t:'전체'},{k:'num',t:'수·색'},{k:'dir',t:'방향'},{k:'pat',t:'패턴·따라하기'}];
+var MENU_TABS = [{k:'all',t:'전체'},{k:'num',t:'수·색'},{k:'dir',t:'방향'},{k:'pat',t:'패턴·따라하기'},{k:'g3pat',t:'③ 규칙 찾기'},{k:'g3num',t:'③ 5·9까지의 수'},{k:'g3shape',t:'③ 여러 가지 모양'},{k:'g3day',t:'③ 나의 하루'},{k:'g3calc',t:'③ 덧셈과 뺄셈'}];
 var menuTab = 'all';
 function actNum(def, i){ return def.num || ACT_NUM[def.id] || (i + 1); }
 function actGroup(def){ return def.group || ACT_GROUP[def.id] || 'all'; }
@@ -536,7 +537,18 @@ function fitMenu(){
     var score = Math.min(w, h * 1.1) - (r * c - N) * 2;
     if (!best || score > best.score) best = {c:c, w:w, h:h, score:score};
   }
-  if (!best) return;
+  // 활동이 많아 카드가 너무 작아지면 스크롤
+  var MINW = Math.min(170, W / 2 - g * 1.5);
+  if (!best || best.w < MINW) {
+    var cols = Math.max(2, Math.floor((W - g) / (MINW + g)));
+    var cw = Math.floor((W - (cols + 1) * g) / cols);
+    box.style.setProperty('--g', g + 'px');
+    box.style.overflowY = 'auto'; box.style.alignContent = 'start';
+    box.style.gridTemplateColumns = 'repeat(' + cols + ',' + cw + 'px)';
+    box.style.gridAutoRows = Math.floor(cw * 0.95) + 'px';
+    return;
+  }
+  box.style.overflowY = ''; box.style.alignContent = '';
   box.style.setProperty('--g', g + 'px');
   box.style.gridTemplateColumns = 'repeat(' + best.c + ',' + Math.floor(best.w) + 'px)';
   box.style.gridAutoRows = Math.floor(best.h) + 'px';
@@ -607,7 +619,7 @@ function feedback(good, text, sub, sayText, dur, done){
   fb.className = 'fb ' + (good ? 'good' : 'bad');
   $('fbMark').innerHTML = good ? GOOD_MARK : BAD_MARK;
   $('fbText').textContent = text;
-  $('fbSub').textContent = sub || '';
+  $('fbSub').textContent = (App.fixJosa ? App.fixJosa(sub || '') : (sub || ''));
   // 반짝이
   Array.prototype.slice.call(fb.querySelectorAll('.spark')).forEach(function(n){ n.remove(); });
   if (good) {
@@ -718,7 +730,7 @@ function openLevels(def){
   stopPlay(); cur = null; lvDef = def;
   var el = $('levels'); el.classList.remove('compact', 'tiny');
   el.style.setProperty('--c', def.color || '#E8604C');
-  var idx = defs.indexOf(def) + 1;
+  var idx = actNum(def, defs.indexOf(def));
   var h = '<div class="lv-head"><h2><i></i>' + (idx > 0 ? idx + '. ' : '') + esc(def.title || def.id) + ' <small>수준 고르기</small></h2></div>';
   h += '<div class="lv-grid" id="lvGrid"></div>';
   h += '<div class="lv-detail"><div class="lv-dt">세부 조절 <span class="cus" id="lvCus">직접 조절</span></div><div class="lv-rows" id="lvRows"></div></div>';
@@ -5421,6 +5433,2141 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
 })();
 
 </script>
+<!-- G3-START -->
+<script>
+/* ===== 수학③ 지도서 활동 공통 도구 (G3) ===== */
+(function () {
+  'use strict';
+  if (!window.App) return;
+  var G = window.G3 = {};
+
+  var CSS = [
+    '.g3{display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;padding:clamp(8px,1.6vmin,18px);gap:clamp(8px,1.6vmin,16px);user-select:none;-webkit-user-select:none;touch-action:manipulation;word-break:keep-all;min-height:0}',
+    '.g3-q{flex:none;display:flex;align-items:center;justify-content:center;gap:1.4vmin;background:#fff;border:0.45vmin solid #F0DDBB;border-radius:2.4vmin;padding:clamp(6px,1.2vmin,14px) clamp(10px,2vmin,22px);font-size:clamp(20px,4vmin,40px);font-weight:900;color:#3A2E1F;text-align:center;line-height:1.25;flex-wrap:wrap}',
+    '.g3-q .g3-tag{font-size:.62em;font-weight:900;color:#fff;background:var(--gc,#E8604C);border-radius:999px;padding:.2em .8em;white-space:nowrap}',
+    '.g3-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.6vmin,16px);position:relative}',
+    '.g3-board{background:#fff;border:0.5vmin solid #E9D9BB;border-radius:2.6vmin;padding:clamp(8px,1.6vmin,18px);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(6px,1.2vmin,14px);box-shadow:0 .8vmin 0 #F0DDBB;max-width:100%}',
+    '.g3-ch{flex:none;display:flex;align-items:stretch;justify-content:center;gap:clamp(10px,2vmin,24px);flex-wrap:wrap;width:100%}',
+    '.g3-b{border:none;background:#fff;border-radius:2.6vmin;min-width:clamp(90px,17vmin,190px);min-height:clamp(90px,17vmin,190px);padding:clamp(6px,1.2vmin,14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vmin;font-family:inherit;font-weight:900;font-size:clamp(30px,7vmin,76px);color:#3A2E1F;box-shadow:0 .9vmin 0 #E3CFA9;transition:transform .12s,opacity .3s;line-height:1.05;position:relative}',
+    '.g3-b small{font-size:clamp(14px,2.4vmin,24px);font-weight:800;color:#7A6646}',
+    '.g3-b:active{transform:translateY(.6vmin);box-shadow:0 .3vmin 0 #E3CFA9}',
+    '.g3-b.wide{min-width:clamp(140px,24vmin,280px);font-size:clamp(22px,4.4vmin,44px)}',
+    '.g3-b.good{background:#E6F6E9;box-shadow:0 .9vmin 0 #3BA55C;outline:.6vmin solid #3BA55C}',
+    '.g3-b.bad{opacity:.3;pointer-events:none}',
+    '.g3-hint{animation:g3glow 1s ease-in-out infinite;z-index:2}',
+    '@keyframes g3glow{0%,100%{box-shadow:0 0 0 0 rgba(255,196,0,0),0 .9vmin 0 #E3CFA9}50%{box-shadow:0 0 0 1.6vmin rgba(255,196,0,.75),0 .9vmin 0 #E3CFA9}}',
+    '.g3-e{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}',
+    '.g3-objs{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6vmin;max-width:100%}',
+    '.g3-num{font-weight:900;color:#3A2E1F;line-height:1;font-variant-numeric:tabular-nums}',
+    '.g3-go{border:none;background:#3BA55C;color:#fff;border-radius:2.4vmin;font-family:inherit;font-weight:900;font-size:clamp(22px,4.4vmin,40px);padding:0 clamp(24px,5vmin,56px);min-height:clamp(60px,9.5vmin,88px);box-shadow:0 .8vmin 0 #2A7D44;display:flex;align-items:center;gap:1.2vmin;text-shadow:0 1px 2px rgba(0,0,0,.25)}',
+    '.g3-go:active{transform:translateY(.6vmin);box-shadow:none}',
+    '.g3-go.alt{background:#fff;color:#5A4A30;box-shadow:0 .8vmin 0 #E3CFA9;text-shadow:none}',
+    '.g3-slot{border:.5vmin dashed #C9B48C;border-radius:2vmin;background:#FFFBF2;display:flex;align-items:center;justify-content:center;min-width:clamp(64px,12vmin,130px);min-height:clamp(64px,12vmin,130px);position:relative}',
+    '.g3-slot.filled{border-style:solid;border-color:#3BA55C;background:#F0FAF2}',
+    '.g3-slot .g3-ghost{opacity:.28;filter:grayscale(.2)}',
+    '.g3-tray{display:flex;flex-wrap:wrap;gap:clamp(8px,1.6vmin,18px);justify-content:center;align-items:center;background:#FBEFD9;border-radius:2.4vmin;padding:clamp(8px,1.4vmin,14px) clamp(10px,2vmin,20px)}',
+    '.g3-pc{border:none;background:#fff;border-radius:1.8vmin;box-shadow:0 .6vmin 0 #E3CFA9;display:flex;align-items:center;justify-content:center;min-width:clamp(60px,11vmin,120px);min-height:clamp(60px,11vmin,120px);padding:.6vmin;cursor:grab;font-family:inherit}',
+    '.g3-sun{display:inline-block}',
+    '@media (orientation:portrait){.g3-b{min-width:clamp(72px,19vw,170px);min-height:clamp(72px,19vw,170px)}}'
+  ].join('\n');
+  (function () { if (document.getElementById('g3-style')) return; var s = document.createElement('style'); s.id = 'g3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  G.rand = function (n) { return Math.floor(Math.random() * n); };
+  G.rint = function (a, b) { return a + Math.floor(Math.random() * (b - a + 1)); };
+  G.shuffle = function (a) { return App.shuffle(a); };
+  G.pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+  G.range = function (a, b) { var r = []; for (var i = a; i <= b; i++) r.push(i); return r; };
+  G.esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  G.el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  G.NATIVE = ['영', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  G.DET = ['영', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  G.SINO = ['영', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
+  // 받침 여부로 조사 고르기
+  G.jong = function (w) { w = String(w); var c = w.charCodeAt(w.length - 1); if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 !== 0; if (/[0-9]$/.test(w)) return [1, 1, 0, 1, 0, 0, 1, 1, 1, 0][+w[w.length - 1]] === 1 || w[w.length - 1] === '0'; return false; };
+  // 조사 표시 (은)는 (이)가 (을)를 (과)와 (이)에요 (으)로 를 앞 글자에 맞게 바꾸기
+  G.fix = function (t) {
+    if (t == null) return t;
+    return String(t).replace(/([가-힣0-9A-Za-z])((?:<[^>]+>)*)\((은|이|을|과|으)\)(는|가|를|와|에요|로|라고)/g, function (m, ch, tags, a, b) {
+      var j = G.jong(ch);
+      var map = { '은': ['은', '는'], '이가': ['이', '가'], '을': ['을', '를'], '과': ['과', '와'], '이에요': ['이에요', '예요'], '으': ['으로', '로'], '이라고': ['이라고', '라고'] };
+      var k = a === '이' ? (b === '가' ? '이가' : b === '에요' ? '이에요' : '이라고') : a;
+      if (k === '으') { var c = ch.charCodeAt(0), rieul = c >= 0xAC00 && (c - 0xAC00) % 28 === 8; return ch + tags + (j && !rieul ? '으로' : '로'); }
+      return ch + tags + map[k][j ? 0 : 1];
+    }).replace(/\(은\)는/g, '는').replace(/\(이\)가/g, '가').replace(/\(을\)를/g, '를').replace(/\(과\)와/g, '와').replace(/\(이\)에요/g, '예요').replace(/\(으\)로/g, '로').replace(/\(이\)라고/g, '라고');
+  };
+  App.fixJosa = G.fix;
+  G.eul = function (w) { return w + (G.jong(w) ? '을' : '를'); };
+  G.eun = function (w) { return w + (G.jong(w) ? '은' : '는'); };
+  G.iga = function (w) { return w + (G.jong(w) ? '이' : '가'); };
+  G.wa = function (w) { return w + (G.jong(w) ? '과' : '와'); };
+
+  G.emo = function (ch, size) { return '<span class="g3-e" style="font-size:' + (size || '8vmin') + '">' + ch + '</span>'; };
+  G.objs = function (ch, n, size) { var s = ''; for (var i = 0; i < n; i++) s += G.emo(ch, size); return '<div class="g3-objs">' + s + '</div>'; };
+
+  /* 점 그림: 주사위식(1~6) / 두 줄(7~10) */
+  var DP = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[25, 25], [50, 50], [75, 75]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 22], [72, 22], [28, 50], [72, 50], [28, 78], [72, 78]] };
+  G.dots = function (n, o) {
+    o = o || {}; var col = o.color || '#E8604C', bg = o.bg || '#fff', st = o.stroke || '#2B2F3A';
+    if (n <= 6 && !o.row) {
+      var s = '<svg viewBox="0 0 100 100" style="width:' + (o.size || '16vmin') + ';height:' + (o.size || '16vmin') + '"><rect x="3" y="3" width="94" height="94" rx="16" fill="' + bg + '" stroke="' + st + '" stroke-width="4"/>';
+      (DP[n] || []).forEach(function (p) { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="10" fill="' + col + '"/>'; });
+      return s + '</svg>';
+    }
+    // 10칸 틀
+    var w = 5 * 20 + 6, h = 2 * 20 + 6, sv = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:' + (o.size ? 'calc(' + o.size + ' * 1.6)' : '26vmin') + '">';
+    sv += '<rect x="1.5" y="1.5" width="' + (w - 3) + '" height="' + (h - 3) + '" rx="6" fill="' + bg + '" stroke="' + st + '" stroke-width="3"/>';
+    for (var i = 0; i < 10; i++) { var cx = 13 + (i % 5) * 20, cy = 13 + Math.floor(i / 5) * 20; sv += '<circle cx="' + cx + '" cy="' + cy + '" r="7.5" fill="' + (i < n ? col : 'none') + '" stroke="#D9C49C" stroke-width="' + (i < n ? 0 : 1.5) + '"/>'; }
+    return sv + '</svg>';
+  };
+
+  /* 손가락 그림 (0~10) */
+  function hand(k, flip) {
+    // k: 펼친 손가락 수(0~5), 엄지부터
+    var s = '<g' + (flip ? ' transform="translate(100 0) scale(-1 1)"' : '') + '>';
+    var F = [[18, 62, -40, 12, 34], [34, 18, -8, 12, 42], [50, 12, 0, 12, 46], [66, 18, 6, 12, 42], [80, 30, 14, 11, 34]]; // x,y,rot,w,len
+    var order = [1, 2, 3, 4, 0]; // 펼치는 순서: 검지→새끼→엄지
+    var up = {}; for (var i = 0; i < k; i++) up[order[i]] = 1;
+    F.forEach(function (f, i) {
+      var len = up[i] ? f[4] : 12;
+      var y = up[i] ? f[1] : 52;
+      if (i === 0) y = up[i] ? f[1] : 64;
+      s += '<rect x="' + (f[0] - f[3] / 2) + '" y="' + y + '" width="' + f[3] + '" height="' + (len + 10) + '" rx="' + (f[3] / 2) + '" fill="#F6C9A0" stroke="#B07A4E" stroke-width="2.2" transform="rotate(' + (up[i] ? f[2] : 0) + ' ' + f[0] + ' ' + (y + len) + ')"/>';
+    });
+    s += '<rect x="22" y="56" width="66" height="54" rx="22" fill="#F6C9A0" stroke="#B07A4E" stroke-width="2.2"/>';
+    return s + '</g>';
+  }
+  G.fingers = function (n, size) {
+    var a = Math.min(5, n), b = Math.max(0, n - 5);
+    var two = n > 5;
+    var s = '<svg viewBox="0 0 ' + (two ? 210 : 100) + ' 116" style="height:' + (size || '16vmin') + '">';
+    s += hand(a, false);
+    if (two) s += '<g transform="translate(110 0)">' + hand(b, true) + '</g>';
+    return s + '</svg>';
+  };
+
+  /* 입체 모양 모델 */
+  G.shape3d = function (k, size, col) {
+    var sz = size || '14vmin';
+    if (k === 'box') { col = col || '#F39A3B'; return '<svg viewBox="0 0 100 100" style="width:' + sz + ';height:' + sz + '"><path d="M18 34L50 20L84 34L84 74L50 90L18 74Z" fill="' + col + '" stroke="#5E3F1F" stroke-width="3" stroke-linejoin="round"/><path d="M18 34L50 48L84 34M50 48V90" fill="none" stroke="#5E3F1F" stroke-width="3" stroke-linejoin="round"/><path d="M18 34L50 20L84 34L50 48Z" fill="#fff" opacity=".35"/></svg>'; }
+    if (k === 'ball') { col = col || '#4FA3E0'; return '<svg viewBox="0 0 100 100" style="width:' + sz + ';height:' + sz + '"><circle cx="50" cy="52" r="36" fill="' + col + '" stroke="#1F4F7A" stroke-width="3"/><ellipse cx="38" cy="38" rx="12" ry="8" fill="#fff" opacity=".6"/><path d="M22 62a30 30 0 0 0 50 12" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="6" stroke-linecap="round"/></svg>'; }
+    col = col || '#3FAE5A';
+    return '<svg viewBox="0 0 100 100" style="width:' + sz + ';height:' + sz + '"><path d="M24 26V76A26 10 0 0 0 76 76V26" fill="' + col + '" stroke="#1F5A2E" stroke-width="3"/><ellipse cx="50" cy="26" rx="26" ry="10" fill="#fff" fill-opacity=".55" stroke="#1F5A2E" stroke-width="3"/><ellipse cx="50" cy="26" rx="26" ry="10" fill="' + col + '" fill-opacity=".5"/></svg>';
+  };
+  G.SHAPE_NAME = { box: '상자 모양', ball: '공 모양', cyl: '둥근 기둥 모양' };
+
+  /* 하루 시간: 해 위치 */
+  G.timeIcon = function (t, size) {
+    var sz = size || '10vmin';
+    var sky = { am: '#FFE7B3', noon: '#BFE3FF', pm: '#3B3F7A' }[t];
+    var s = '<svg class="g3-sun" viewBox="0 0 100 70" style="width:' + sz + ';height:calc(' + sz + ' * .7)"><rect x="2" y="2" width="96" height="66" rx="12" fill="' + sky + '"/>';
+    if (t === 'am') s += '<circle cx="28" cy="50" r="13" fill="#F6A400"/><path d="M28 30v-6M12 38l-5-4M44 38l5-4" stroke="#F6A400" stroke-width="4" stroke-linecap="round"/>';
+    if (t === 'noon') s += '<circle cx="50" cy="26" r="14" fill="#FFC400"/><path d="M50 6v-2M30 26h-6M70 26h6M36 12l-4-4M64 12l4-4" stroke="#FFC400" stroke-width="4" stroke-linecap="round"/>';
+    if (t === 'pm') s += '<path d="M62 16a16 16 0 1 0 12 26a13 13 0 1 1-12-26z" fill="#FFE27A"/><circle cx="22" cy="18" r="2.5" fill="#fff"/><circle cx="36" cy="40" r="2" fill="#fff"/>';
+    s += '<rect x="2" y="56" width="96" height="12" rx="4" fill="' + (t === 'pm' ? '#2A2D5A' : '#9BD27A') + '"/></svg>';
+    return s;
+  };
+  G.TIME_NAME = { am: '아침', noon: '점심', pm: '저녁' };
+
+  /* 공통 화면 */
+  G.frame = function (stage, ctx, o) {
+    var w = G.el('div', 'g3');
+    if (o.color) w.style.setProperty('--gc', o.color);
+    var q = G.el('div', 'g3-q', (o.tag ? '<span class="g3-tag">' + G.esc(o.tag) + '</span>' : '') + '<span>' + G.fix(o.prompt) + '</span>');
+    var m = G.el('div', 'g3-main');
+    var c = G.el('div', 'g3-ch');
+    w.appendChild(q); w.appendChild(m); w.appendChild(c);
+    stage.appendChild(w);
+    if (o.say !== false) ctx.speak(G.fix(o.say) || q.textContent);
+    return { wrap: w, q: q, main: m, ch: c };
+  };
+  G.later = function (ctx, fn, ms) { var t = setTimeout(fn, ms); ctx.onCleanup(function () { clearTimeout(t); }); return t; };
+
+  /* 보기 버튼: items [{html, value, label?, cls?}] → 맞으면 ctx.correct */
+  G.choices = function (box, items, answer, ctx, o) {
+    o = o || {};
+    G._ans = answer;
+    var done = false, btns = [];
+    items.forEach(function (it) {
+      var b = G.el('button', 'g3-b' + (it.cls ? ' ' + it.cls : '') + (o.wide ? ' wide' : ''), it.html + (it.label ? '<small>' + G.esc(it.label) + '</small>' : ''));
+      if (o.size) { b.style.minWidth = o.size; b.style.minHeight = o.size; }
+      b.setAttribute('aria-label', it.aria || it.label || String(it.value));
+      b.__v = it.value;
+      b.addEventListener('click', function () {
+        if (done || App._busy) return;
+        var ok = typeof answer === 'function' ? answer(it.value) : it.value === answer;
+        if (ok) {
+          done = true; b.classList.add('good'); ctx.sfx('pop');
+          if (o.onGood) o.onGood(it, b);
+          G.later(ctx, function () { ctx.correct({ say: typeof o.goodSay === 'function' ? o.goodSay(it) : (o.goodSay || '') }); }, o.delay || 450);
+        } else {
+          b.classList.add('bad');
+          if (o.onBad) o.onBad(it, b);
+          ctx.wrong({ rerender: false, say: typeof o.badSay === 'function' ? o.badSay(it) : (o.badSay || '') });
+          G.later(ctx, showHint, 1700);
+        }
+      });
+      box.appendChild(b); btns.push(b);
+    });
+    function showHint() {
+      if (done || (ctx.tries || 0) < (o.hintAfter || 2)) return;
+      btns.forEach(function (b) { var ok = typeof answer === 'function' ? answer(b.__v) : b.__v === answer; if (ok) b.classList.add('g3-hint'); });
+    }
+    if (o.hintNow) G.later(ctx, function () { btns.forEach(function (b) { var ok = typeof answer === 'function' ? answer(b.__v) : b.__v === answer; if (ok) b.classList.add('g3-hint'); }); }, 900);
+    showHint();
+    return btns;
+  };
+
+  /* 보기 만들기: 정답 + 오답 k개 (pool에서) */
+  G.options = function (ans, pool, k) {
+    var others = G.shuffle(pool.filter(function (v) { return v !== ans; })).slice(0, k - 1);
+    return G.shuffle([ans].concat(others));
+  };
+  // 정답 가까운 수로 보기
+  G.numOptions = function (ans, lo, hi, k) {
+    var pool = G.range(lo, hi).filter(function (v) { return v !== ans; });
+    pool.sort(function (a, b) { return Math.abs(a - ans) - Math.abs(b - ans) + (Math.random() - .5) * 1.5; });
+    return G.shuffle([ans].concat(pool.slice(0, k - 1)));
+  };
+
+  /* 등록 도우미: 번호 자동 */
+  var NUM = 10;
+  G.reg = function (def) { def.num = ++NUM; (window.__G3IDS = window.__G3IDS || []).push(def.id); (window.__G3DEFS = window.__G3DEFS || {})[def.id] = def; App.register(def); return def; };
+  // 메뉴 번호를 차시 순서대로 다시 매기기
+  G.order = function (ids) {
+    var defs = ids.map(function (id) { return window.__G3DEFS[id]; }).filter(Boolean);
+    var nums = defs.map(function (d) { return d.num; }).sort(function (a, b) { return a - b; });
+    defs.forEach(function (d, i) { d.num = nums[i]; });
+  };
+  // 수준 만들기: [[이름, 제목, 설명, preset], ...]
+  G.lv = function (list, thumbFn) {
+    var n = {};
+    return list.map(function (x) {
+      n[x[0]] = (n[x[0]] || 0) + 1;
+      var L = { id: x[0] + n[x[0]], name: x[0], title: x[1], desc: x[2], preset: x[3] };
+      if (L.preset.count == null) L.preset.count = 5;
+      if (thumbFn) L.thumb = function () { return thumbFn(L.preset); };
+      return L;
+    });
+  };
+  /* 수준 이름 */
+  G.tierColor = { '쉬움': '#3BA55C', '보통': '#4FA3E0', '도전': '#E8604C' };
+
+  /* 간단한 썸네일 */
+  G.thumb = function (inner, bg) { return '<svg viewBox="0 0 200 130" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="130" fill="' + (bg || '#FFF6E3') + '"/>' + inner + '</svg>'; };
+  G.tEmo = function (ch, x, y, s) { return '<text x="' + x + '" y="' + y + '" font-size="' + (s || 30) + '" text-anchor="middle" dominant-baseline="central" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">' + ch + '</text>'; };
+  G.tTxt = function (t, x, y, s, c) { return '<text x="' + x + '" y="' + y + '" font-size="' + (s || 30) + '" font-weight="900" fill="' + (c || '#3A2E1F') + '" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">' + t + '</text>'; };
+})();
+</script>
+<script>
+/* ⑪ 규칙대로 똑같이 놓기 / ⑫ 다음에 올 것 찾기 — 수학③ 1단원 규칙 찾기 */
+(function () {
+  'use strict';
+  if (!window.App || !window.G3) return;
+  var G = window.G3;
+
+  var CSS = [
+    '.p3-row{display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vmin,12px);flex-wrap:nowrap;max-width:100%}',
+    '.p3-cell{flex:0 1 auto;width:var(--cw,11vmin);height:var(--cw,11vmin);min-width:0;border-radius:1.6vmin;background:#fff;border:.4vmin solid #EADBBE;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box}',
+    '.p3-cell.slot{border:.5vmin dashed #C9B48C;background:#FFFBF2}',
+    '.p3-cell.slot.next{border-color:#E8604C;box-shadow:0 0 0 .6vmin rgba(232,96,76,.25)}',
+    '.p3-cell.slot.q{border-color:#E8604C;background:#FFF1EC}',
+    '.p3-cell.slot.q::after{content:"?";font-weight:900;font-size:calc(var(--cw,11vmin)*.6);color:#E8604C}',
+    '.p3-cell .gh{opacity:.25}',
+    '.p3-cell.beat{animation:p3beat .35s}',
+    '@keyframes p3beat{50%{transform:scale(1.18);background:#FFF4C2}}',
+    '.p3-cell svg,.p3-pc svg{width:86%;height:86%}',
+    '.p3-lab{font-size:clamp(14px,2.4vmin,22px);font-weight:900;color:#8A7550;align-self:flex-start;margin-left:2vmin}',
+    '.p3-rows{display:flex;flex-direction:column;gap:clamp(10px,2vmin,22px);align-items:center;width:100%}',
+    '.p3-pick{border:none;background:#fff;border-radius:2vmin;padding:1vmin;box-shadow:0 .7vmin 0 #E3CFA9;display:flex;gap:1vmin;align-items:center;font-family:inherit}',
+    '.p3-pick.good{outline:.6vmin solid #3BA55C;background:#E6F6E9}',
+    '.p3-pick.bad{opacity:.3;pointer-events:none}'
+  ].join('\n');
+  (function () { if (document.getElementById('p3-style')) return; var s = document.createElement('style'); s.id = 'p3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  /* ---------- 물체 ---------- */
+  var COLORS = [['#E53935', '빨간색'], ['#FDD835', '노란색'], ['#1E88E5', '파란색'], ['#43A047', '초록색'], ['#8E24AA', '보라색']];
+  function ball(c) { return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="' + c + '" stroke="rgba(0,0,0,.35)" stroke-width="4"/><circle cx="36" cy="36" r="10" fill="#fff" opacity=".45"/></svg>'; }
+  var SHAPES = {
+    circle: ['동그라미', '<circle cx="50" cy="50" r="38"/>'],
+    square: ['네모', '<rect x="14" y="14" width="72" height="72" rx="6"/>'],
+    tri: ['세모', '<path d="M50 10L90 86H10Z"/>'],
+    star: ['별', '<path d="M50 6l12 26 28 3-21 19 6 28-25-14-25 14 6-28L10 35l28-3z"/>'],
+    heart: ['하트', '<path d="M50 88C20 66 8 50 8 34A21 21 0 0 1 50 26A21 21 0 0 1 92 34C92 50 80 66 50 88Z"/>']
+  };
+  function shp(k, c, sc) { sc = sc || 1; var t = 50 - 50 * sc; return '<svg viewBox="0 0 100 100"><g transform="translate(' + t + ' ' + t + ') scale(' + sc + ')" fill="' + (c || '#4FA3E0') + '" stroke="rgba(0,0,0,.4)" stroke-width="' + (4 / sc) + '" stroke-linejoin="round">' + SHAPES[k][1] + '</g></svg>'; }
+  function emo(ch) { return '<span class="g3-e" style="font-size:calc(var(--cw,11vmin)*.72)">' + ch + '</span>'; }
+  function emoP(ch) { return '<span class="g3-e" style="font-size:calc(var(--pw,11vmin)*.72)">' + ch + '</span>'; }
+  var LIFE = {
+    class: [['✏️', '연필', '📏', '자'], ['⚪', '흰 바둑돌', '⚫', '검은 바둑돌'], ['📕', '빨간 책', '📘', '파란 책'], ['🥕', '당근', '🍅', '토마토'], ['🥄', '숟가락', '🍴', '포크'], ['🥛', '컵', '🍽️', '접시'], ['👕', '윗옷', '👖', '바지']],
+    school: [['🌳', '나무', '🌷', '꽃'], ['🚗', '자동차', '🚌', '버스'], ['🧢', '모자', '🎒', '가방'], ['🍓', '딸기', '🥝', '키위'], ['🏀', '농구공', '⚽', '축구공'], ['🐶', '강아지', '🐱', '고양이']]
+  };
+  var BODY = [['👏', '손뼉', 'clap'], ['🦶', '발 구르기', 'stomp']];
+  var FEET = [['🦶', '왼발', 'stomp'], ['👣', '두 발', 'clap']];
+
+  // 한 문제의 두(세) 물체 세트 만들기
+  function makeSet(attr, distract) {
+    var A, B, D = null, ab, kind = attr;
+    if (attr === 'mix') kind = G.pick(['color', 'shape', 'size', 'life']);
+    if (kind === 'color') {
+      var cs = G.shuffle(COLORS).slice(0, 3);
+      ab = cs.map(function (c) { return { k: c[1], n: c[1], h: ball(c[0]) }; });
+    } else if (kind === 'shape') {
+      var ks = G.shuffle(Object.keys(SHAPES)).slice(0, 3), col = G.pick(COLORS)[0];
+      ab = ks.map(function (k) { return { k: k, n: SHAPES[k][0], h: shp(k, col) }; });
+    } else if (kind === 'size') {
+      var k2 = G.pick(['circle', 'star', 'square', 'heart']), c2 = G.pick(COLORS)[0];
+      ab = [{ k: 'big', n: '큰 ' + SHAPES[k2][0], h: shp(k2, c2, 1) }, { k: 'small', n: '작은 ' + SHAPES[k2][0], h: shp(k2, c2, .48) }, { k: 'mid-o', n: '다른 모양', h: shp(k2 === 'circle' ? 'tri' : 'circle', c2, .75) }];
+    } else if (kind === 'body') {
+      ab = BODY.map(function (b) { return { k: b[2], n: b[1], h: emo(b[0]), e: b[0], snd: b[2] }; });
+      ab.push({ k: 'x', n: '만세', h: emo('🙌'), e: '🙌' });
+    } else if (kind === 'feet') {
+      ab = [{ k: 'L', n: '왼발', h: '<svg viewBox="0 0 100 100"><g fill="#8A5A3A"><ellipse cx="44" cy="60" rx="17" ry="27"/><circle cx="30" cy="26" r="6"/><circle cx="41" cy="20" r="6"/><circle cx="52" cy="22" r="5.5"/><circle cx="60" cy="28" r="5"/></g></svg>', snd: 'stomp' },
+        { k: 'R', n: '오른발', h: '<svg viewBox="0 0 100 100"><g fill="#3A6A8A" transform="translate(100 0) scale(-1 1)"><ellipse cx="44" cy="60" rx="17" ry="27"/><circle cx="30" cy="26" r="6"/><circle cx="41" cy="20" r="6"/><circle cx="52" cy="22" r="5.5"/><circle cx="60" cy="28" r="5"/></g></svg>', snd: 'clap' },
+        { k: 'B', n: '두 발', h: emo('👣') }];
+    } else {
+      var pool = attr === 'school' ? LIFE.school : attr === 'class' ? LIFE.class : LIFE.class.concat(LIFE.school);
+      var p = G.pick(pool), q;
+      do { q = G.pick(LIFE.class.concat(LIFE.school)); } while (q === p);
+      ab = [{ k: p[0], n: p[1], h: emo(p[0]), e: p[0] }, { k: p[2], n: p[3], h: emo(p[2]), e: p[2] }, { k: q[0], n: q[1], h: emo(q[0]), e: q[0] }];
+    }
+    A = ab[0]; B = ab[1]; D = distract ? ab[2] : null;
+    return { A: A, B: B, D: D, kind: kind };
+  }
+  function seqOf(type, len, A, B) {
+    var unit = type === 'AAB' ? [A, A, B] : type === 'ABB' ? [A, B, B] : type === 'AABB' ? [A, A, B, B] : [A, B];
+    var out = []; for (var i = 0; i < len; i++) out.push(unit[i % unit.length]); return out;
+  }
+  function beatSound(it) {
+    if (!it || !it.snd) return;
+    if (it.snd === 'clap') { App.sfx && App.sfx('snap'); }
+    else App.sfx && App.sfx('tap');
+  }
+  function nameList(set) { return set.A.n + ', ' + set.B.n; }
+
+  /* 리듬 단서: 칸을 차례로 반짝이며 소리 */
+  function playCue(ctx, cells, seq, gap) {
+    seq.forEach(function (it, i) {
+      G.later(ctx, function () { if (!cells[i]) return; cells[i].classList.remove('beat'); void cells[i].offsetWidth; cells[i].classList.add('beat'); if (it) { if (it.snd) beatSound(it); else ctx.sfx('tap'); } }, 600 + i * (gap || 520));
+    });
+  }
+  function cellSize(n) { return 'min(' + (Math.floor(84 / Math.max(n, 4))) + 'vw,' + (n <= 4 ? 17 : n <= 6 ? 14 : n <= 8 ? 11.5 : 9) + 'vmin)'; }
+
+  /* ---------- 썸네일 ---------- */
+  var ATTR_TH = {
+    color: function (i) { return '<circle cx="0" cy="0" r="13" fill="' + ['#E8604C', '#F5C518'][i % 2] + '"/>'; },
+    shape: function (i) { return i % 2 ? '<rect x="-12" y="-12" width="24" height="24" rx="3" fill="#4FA3E0"/>' : '<path d="M0 -14L14 12H-14Z" fill="#4FA3E0"/>'; },
+    size: function (i) { return '<circle cx="0" cy="0" r="' + (i % 2 ? 7 : 14) + '" fill="#3FAE5A"/>'; },
+    life: function (i) { return G.tEmo(['🥄', '🍴'][i % 2], 0, 0, 24); },
+    class: function (i) { return G.tEmo(['✏️', '📏'][i % 2], 0, 0, 24); },
+    school: function (i) { return G.tEmo(['🌳', '🌷'][i % 2], 0, 0, 24); },
+    body: function (i) { return G.tEmo(['👏', '🦶'][i % 2], 0, 0, 24); },
+    mix: function (i) { return [ATTR_TH.color, ATTR_TH.shape][Math.floor(i / 2) % 2](i); }
+  };
+  function thCopy(attr, guide) {
+    var f = ATTR_TH[attr] || ATTR_TH.color, s = '';
+    for (var i = 0; i < 4; i++) s += '<g transform="translate(' + (40 + i * 40) + ' 36)">' + f(i) + '</g>';
+    for (var j = 0; j < 4; j++) { s += '<rect x="' + (24 + j * 40) + '" y="74" width="32" height="32" rx="6" fill="#FFFBF2" stroke="#C9B48C" stroke-width="2" stroke-dasharray="5 3"/>'; if (j < 2 || guide) s += '<g transform="translate(' + (40 + j * 40) + ' 90) scale(.8)" opacity="' + (j < 2 ? 1 : .3) + '">' + f(j) + '</g>'; }
+    return G.thumb(s);
+  }
+  function thNext(attr, nCh, mid) {
+    var f = ATTR_TH[attr] || ATTR_TH.color, s = '', hole = mid ? 2 : 4;
+    for (var i = 0; i < 5; i++) s += i === hole ? '<rect x="' + (14 + i * 36) + '" y="22" width="28" height="28" rx="6" fill="#FFF1EC" stroke="#E8604C" stroke-width="2.5"/>' + G.tTxt('?', 28 + i * 36, 37, 20, '#E8604C') : '<g transform="translate(' + (28 + i * 36) + ' 36) scale(.85)">' + f(i) + '</g>';
+    for (var k = 0; k < (nCh || 2); k++) { var x = 100 - (nCh || 2) * 24 + k * 48; s += '<rect x="' + x + '" y="76" width="40" height="40" rx="8" fill="#fff" stroke="#E3CFA9" stroke-width="2"/><g transform="translate(' + (x + 20) + ' 96) scale(.85)">' + f(k + 1) + '</g>'; }
+    return G.thumb(s);
+  }
+
+  /* ================= 똑같이 놓기 (2~4차시) ================= */
+  function copyApp(id, attr, title, color, lesson) {
+    var lv = G.lv([
+      ['쉬움', '그림판 위에 놓기', '흐린 그림 위에 같은 것을 놓아요 · 4칸', { guide: 'on', len: 4, type: 'AB', distract: 'off' }],
+      ['쉬움', '반만 그림판', '흐린 그림 없이 4칸', { guide: 'off', len: 4, type: 'AB', distract: 'off' }],
+      ['보통', '보고 똑같이 놓기', '' + lesson + ' · 6칸', { guide: 'off', len: 6, type: 'AB', distract: 'off' }],
+      ['도전', '길게 + 헷갈림', '8칸, 필요 없는 물체도 있어요', { guide: 'off', len: 8, type: 'AB', distract: 'on' }],
+      ['도전', '새로운 규칙', 'AAB·ABB 규칙도 나와요', { guide: 'off', len: 8, type: 'mix', distract: 'on' }]
+    ], function (p) { return thCopy(attr, p.guide === 'on'); });
+    G.reg({
+      id: id, group: 'g3pat', title: title, color: color,
+      thumb: function () { return thCopy(attr, false); },
+      settings: [
+        { key: 'guide', label: '그림판(흐린 그림)', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], default: 'off' },
+        { key: 'len', label: '놓을 칸', type: 'stepper', min: 4, max: 10, step: 2, default: 6, unit: '칸' },
+        { key: 'type', label: '규칙 모양', options: [{ value: 'AB', label: 'AB 반복' }, { value: 'mix', label: 'AB·AAB·ABB' }], default: 'AB' },
+        { key: 'distract', label: '헷갈리는 물체', options: [{ value: 'off', label: '없음' }, { value: 'on', label: '있음' }], default: 'off' }
+      ],
+      quickKeys: ['guide', 'len', 'distract'],
+      levels: lv,
+      makeRound: function (s, count) {
+        var out = [];
+        for (var i = 0; i < count; i++) out.push({ set: makeSet(attr, s.distract === 'on'), type: s.type === 'mix' ? G.pick(['AB', 'AAB', 'ABB']) : 'AB', len: s.len, guide: s.guide === 'on' });
+        return out;
+      },
+      promptText: function (p) { return '위의 규칙을 보고 아래 칸에 똑같이 놓아요. ' + nameList(p.set) + '이 반복돼요.'; },
+      render: function (stage, p, ctx) { renderCopy(stage, p, ctx, color); }
+    });
+  }
+  function renderCopy(stage, p, ctx, color) {
+    var f = G.frame(stage, ctx, { prompt: '규칙을 보고 <b>똑같이</b> 놓아요', tag: '규칙대로 놓기', color: color, say: '위의 규칙을 보고 아래 칸에 똑같이 놓아요. ' + G.wa(p.set.A.n) + ' ' + G.iga(p.set.B.n) + ' 반복돼요.' });
+    var seq = seqOf(p.type, p.len, p.set.A, p.set.B);
+    var rows = G.el('div', 'p3-rows'); rows.style.setProperty('--cw', cellSize(p.len));
+    rows.appendChild(G.el('div', 'p3-lab', '규칙'));
+    var r1 = G.el('div', 'p3-row'), r2 = G.el('div', 'p3-row'), model = [], slots = [];
+    seq.forEach(function (it) { var c = G.el('div', 'p3-cell', it.h); r1.appendChild(c); model.push(c); });
+    seq.forEach(function (it) { var c = G.el('div', 'p3-cell slot', p.guide ? '<div class="gh" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center">' + it.h + '</div>' : ''); r2.appendChild(c); slots.push(c); });
+    rows.appendChild(r1); rows.appendChild(G.el('div', 'p3-lab', '내가 놓기')); rows.appendChild(r2);
+    f.main.appendChild(rows);
+    var pos = 0, done = false;
+    function mark() { slots.forEach(function (c, i) { c.classList.toggle('next', i === pos); }); model.forEach(function (c, i) { c.style.outline = i === pos && (ctx.tries || 0) >= 1 ? '.5vmin solid #FFC400' : ''; }); }
+    mark();
+    var pieces = [p.set.A, p.set.B].concat(p.set.D ? [p.set.D] : []);
+    var tray = G.el('div', 'g3-tray'), pw = cellSize(Math.max(p.len, 6));
+    tray.style.setProperty('--pw', pw);
+    G.shuffle(pieces).forEach(function (it) {
+      var b = G.el('button', 'g3-pc p3-pc', it.h); b.style.width = b.style.height = 'calc(' + pw + ' * 1.25)'; b.style.setProperty('--cw', 'calc(' + pw + ' * 1.25)');
+      b.setAttribute('aria-label', it.n);
+      b.addEventListener('click', function () {
+        if (done || App._busy) return;
+        var want = seq[pos];
+        if (it.k === want.k) {
+          slots[pos].innerHTML = it.h; slots[pos].classList.add('filled'); slots[pos].classList.remove('slot', 'next');
+          ctx.sfx('snap'); beatSound(it); pos++;
+          Array.prototype.forEach.call(tray.children, function (x) { x.classList.remove('g3-hint'); });
+          if (pos >= seq.length) { done = true; mark(); G.later(ctx, function () { ctx.correct({ say: nameList(p.set) + '이 반복되는 규칙대로 똑같이 놓았어요!' }); }, 500); return; }
+          mark();
+        } else {
+          ctx.wrong({ rerender: false, say: '위의 규칙을 봐요. 이번에는 ' + want.n + ' 차례예요.' });
+          G.later(ctx, function () { mark(); if ((ctx.tries || 0) >= 2) Array.prototype.forEach.call(tray.children, function (x) { x.classList.toggle('g3-hint', x.getAttribute('aria-label') === want.n); }); }, 1700);
+        }
+      });
+      tray.appendChild(b);
+    });
+    f.ch.appendChild(tray);
+  }
+
+  /* ================= 다음에 올 것 찾기 (5~11차시) ================= */
+  function makeNext(attr, s) {
+    var set = makeSet(attr, true);
+    var type = s.type === 'mix' ? G.pick(['AB', 'AB', 'AAB', 'ABB']) : 'AB';
+    var len = s.show === 'long' ? 8 : 6;
+    var seq = seqOf(type, len, set.A, set.B);
+    var hole = s.where === 'mid' ? G.rint(2, len - 2) : len - 1;
+    var choices = [set.A, set.B, set.D].filter(Boolean);
+    if (s.choices >= 4) { var x = makeSet(set.kind === 'body' || set.kind === 'feet' ? 'color' : set.kind, true); choices.push(x.D || x.A); }
+    var want = seq[hole], rest = G.shuffle(choices.filter(function (c) { return c.k !== want.k; }));
+    choices = [want].concat(rest).slice(0, Math.max(2, s.choices));
+    return { task: 'next', set: set, seq: seq, hole: hole, choices: G.shuffle(choices), cue: s.cue === 'on' };
+  }
+  function nextApp(id, attr, title, color, lesson, extra) {
+    var lv = G.lv([
+      ['쉬움', '길게 보고 고르기', '긴 줄 끝 빈칸, 보기 2개, 소리 단서', { show: 'long', where: 'end', choices: 2, cue: 'on', type: 'AB' }],
+      ['보통', '다음에 올 것', lesson + ' · 보기 3개', { show: 'short', where: 'end', choices: 3, cue: 'off', type: 'AB' }],
+      ['도전', '빈칸이 가운데', '보기 4개', { show: 'short', where: 'mid', choices: 4, cue: 'off', type: 'AB' }],
+      ['도전', '새로운 규칙', 'AAB·ABB 규칙, 빈칸 가운데', { show: 'short', where: 'mid', choices: 3, cue: 'off', type: 'mix' }]
+    ], function (p) { return thNext(attr === 'feet' ? 'body' : attr, p.choices, p.where === 'mid'); });
+    G.reg({
+      id: id, group: 'g3pat', title: title, color: color,
+      thumb: function () { return thNext(attr === 'feet' ? 'body' : attr, 2, false); },
+      settings: [
+        { key: 'show', label: '보이는 길이', options: [{ value: 'long', label: '길게' }, { value: 'short', label: '짧게' }], default: 'short' },
+        { key: 'where', label: '빈칸 자리', options: [{ value: 'end', label: '끝' }, { value: 'mid', label: '가운데' }], default: 'end' },
+        { key: 'choices', label: '보기 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '개' },
+        { key: 'type', label: '규칙 모양', options: [{ value: 'AB', label: 'AB 반복' }, { value: 'mix', label: 'AB·AAB·ABB' }], default: 'AB' },
+        { key: 'cue', label: '소리 단서', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], default: 'off' }
+      ],
+      quickKeys: ['show', 'where', 'choices'],
+      levels: lv,
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) out.push(makeNext(attr, s)); return out; },
+      promptText: function (p) { return '규칙을 찾아 빈칸에 올 것을 골라요. ' + nameList(p.set); },
+      render: function (stage, p, ctx) { renderNext(stage, p, ctx, color, extra); }
+    });
+  }
+  function renderNext(stage, p, ctx, color, extra) {
+    var f = G.frame(stage, ctx, { prompt: '빈칸에 <b>무엇</b>(이)가 올까요?', tag: extra || '규칙 찾기', color: color, say: (p.set.kind === 'body' ? '손뼉과 발 구르기 규칙이에요. ' : p.set.kind === 'feet' ? '발바닥 규칙이에요. ' : '') + '규칙을 찾아 빈칸에 올 것을 골라요.' });
+    var row = G.el('div', 'p3-row'); row.style.setProperty('--cw', cellSize(p.seq.length));
+    var cells = [];
+    p.seq.forEach(function (it, i) { var c = G.el('div', 'p3-cell' + (i === p.hole ? ' slot q' : ''), i === p.hole ? '' : it.h); row.appendChild(c); cells.push(c); });
+    var board = G.el('div', 'g3-board'); board.appendChild(row); f.main.appendChild(board);
+    if (p.cue || p.set.kind === 'body' || p.set.kind === 'feet' || (ctx.tries || 0) >= 1) playCue(ctx, cells, p.seq.map(function (x, i) { return i === p.hole ? null : x; }));
+    var want = p.seq[p.hole];
+    G.choices(f.ch, p.choices.map(function (it) { return { html: '<div style="width:13vmin;height:13vmin;display:flex;align-items:center;justify-content:center;--cw:13vmin">' + it.h + '</div>', value: it.k, aria: it.n }; }), want.k, ctx, {
+      onGood: function () { cells[p.hole].innerHTML = want.h; cells[p.hole].classList.remove('q'); },
+      goodSay: G.iga(want.n) + ' 와요. ' + nameList(p.set) + '이 반복돼요.',
+      badSay: '하나씩 짚으며 규칙을 말해 봐요.'
+    });
+  }
+
+  /* ================= 규칙이 있는 줄 찾기 ================= */
+  function makeWhich(s) {
+    var set = makeSet(G.pick(s.attr === 'life' ? ['class', 'school'] : ['color', 'shape', 'size']), false);
+    var key = function (q) { return q.map(function (x) { return x.k; }).join(); };
+    var good = seqOf('AB', s.len, set.A, set.B), rows = [{ seq: good, ok: true }];
+    for (var r = 1; r < s.choices; r++) {
+      var bad, t = 0;
+      do { bad = []; for (var i = 0; i < s.len; i++) bad.push(Math.random() < .5 ? set.A : set.B); t++; }
+      while (t < 50 && (key(bad) === key(good) || key(bad) === key(seqOf('AB', s.len, set.B, set.A)) || rows.some(function (x) { return key(x.seq) === key(bad); })));
+      rows.push({ seq: bad, ok: false });
+    }
+    return { set: set, rows: G.shuffle(rows) };
+  }
+  G.reg({
+    id: 'g3-pattern-which', group: 'g3pat', title: '규칙이 있는 줄 찾기 (규칙 찾기)', color: '#D9680F',
+    thumb: function () { return G.thumb([0, 1, 2].map(function (r) { var t = ''; for (var i = 0; i < 6; i++) { var c = r === 1 ? ['#4FA3E0', '#F5C518'][i % 2] : ['#4FA3E0', '#F5C518'][(i * 5 + r * 3) % 7 < 3 ? 0 : 1]; t += '<circle cx="' + (30 + i * 28) + '" cy="' + (26 + r * 38) + '" r="11" fill="' + c + '"/>'; } return t; }).join('') + '<rect x="10" y="50" width="180" height="32" rx="10" fill="none" stroke="#3BA55C" stroke-width="3"/>'); },
+    settings: [
+      { key: 'attr', label: '물체', options: [{ value: 'basic', label: '색·모양·크기' }, { value: 'life', label: '생활 물건' }], default: 'basic' },
+      { key: 'choices', label: '줄 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '줄' },
+      { key: 'len', label: '줄 길이', type: 'stepper', min: 4, max: 8, step: 2, default: 6, unit: '칸' }
+    ],
+    quickKeys: ['attr', 'choices', 'len'],
+    levels: G.lv([
+      ['쉬움', '두 줄 중에서', '규칙 있는 줄 1개, 없는 줄 1개 · 4칸', { attr: 'basic', choices: 2, len: 4 }],
+      ['보통', '세 줄 중에서', '6칸', { attr: 'basic', choices: 3, len: 6 }],
+      ['보통', '생활 물건', '교실·학교 물건 줄', { attr: 'life', choices: 3, len: 6 }],
+      ['도전', '네 줄 · 길게', '8칸, 비슷한 줄이 많아요', { attr: 'life', choices: 4, len: 8 }]
+    ]),
+    makeRound: function (s, count) { var o = []; for (var i = 0; i < count; i++) o.push(makeWhich(s)); return o; },
+    promptText: function () { return '규칙이 있는 줄을 찾아요.'; },
+    render: function (stage, p, ctx) {
+      var f = G.frame(stage, ctx, { prompt: '<b>규칙이 있는</b> 줄을 찾아요', tag: '규칙 있는 줄', color: '#D9680F' });
+      f.ch.remove();
+      var box = G.el('div', 'p3-rows'); box.style.setProperty('--cw', 'min(' + Math.floor(70 / p.rows[0].seq.length) + 'vw,10vmin)');
+      var btns = [], done = false, okIdx = 0;
+      p.rows.forEach(function (r, ri) {
+        if (r.ok) okIdx = ri;
+        var b = G.el('button', 'p3-pick'); var rw = G.el('div', 'p3-row');
+        r.seq.forEach(function (it) { rw.appendChild(G.el('div', 'p3-cell', it.h)); });
+        b.appendChild(rw); box.appendChild(b); btns.push(b);
+        b.addEventListener('click', function () {
+          if (done || App._busy) return;
+          if (r.ok) { done = true; b.classList.add('good'); ctx.sfx('pop'); G.later(ctx, function () { ctx.correct({ say: G.wa(p.set.A.n) + ' ' + G.iga(p.set.B.n) + ' 번갈아 반복돼요.' }); }, 450); }
+          else { b.classList.add('bad'); ctx.wrong({ rerender: false, say: '같은 것이 차례대로 되풀이되는 줄을 찾아요.' }); G.later(ctx, function () { if ((ctx.tries || 0) >= 2) btns[okIdx].classList.add('g3-hint'); }, 1700); }
+        });
+      });
+      f.main.appendChild(box);
+    }
+  });
+
+  copyApp('g3-copy-color', 'color', '색의 규칙대로 놓기 (규칙 2차시)', '#E8604C', '2차시');
+  copyApp('g3-copy-shape', 'shape', '모양의 규칙대로 놓기 (규칙 3차시)', '#E8604C', '3차시');
+  copyApp('g3-copy-size', 'size', '크기의 규칙대로 놓기 (규칙 4차시)', '#E8604C', '4차시');
+  copyApp('g3-copy-life', 'life', '생활 물건 규칙대로 놓기 (숟가락·포크·옷)', '#E8604C', '3차시 활용');
+  nextApp('g3-next-color', 'color', '색의 규칙 찾기 (규칙 5차시)', '#F39A3B', '5차시');
+  nextApp('g3-next-shape', 'shape', '모양의 규칙 찾기 (규칙 6차시)', '#F39A3B', '6차시');
+  nextApp('g3-next-size', 'size', '크기의 규칙 찾기 (규칙 7차시)', '#F39A3B', '7차시');
+  nextApp('g3-next-class', 'class', '교실에서 규칙 찾기 (규칙 8차시)', '#F39A3B', '8차시');
+  nextApp('g3-next-school', 'school', '학교에서 규칙 찾기 (규칙 9차시)', '#F39A3B', '9차시');
+  nextApp('g3-next-mix', 'mix', '규칙 확인 문제 (규칙 10차시)', '#D9680F', '10차시 확인', '배운 것 확인');
+  nextApp('g3-next-body', 'body', '손뼉·발 구르기 규칙 (수학이랑 놀아요)', '#B05BD6', '11차시 놀이', '몸으로 규칙');
+  nextApp('g3-next-feet', 'feet', '발바닥 규칙 놀이 (규칙 11차시)', '#B05BD6', '11차시 놀이', '발바닥 놀이');
+  G.order(['g3-copy-color','g3-copy-shape','g3-copy-size','g3-copy-life','g3-next-color','g3-next-shape','g3-next-size','g3-next-class','g3-next-school','g3-pattern-which','g3-next-mix','g3-next-body','g3-next-feet']);
+})();
+</script>
+<script>
+/* 수학③ 2단원 5까지의 수 · 4단원 9까지의 수 */
+(function () {
+  'use strict';
+  if (!window.App || !window.G3) return;
+  var G = window.G3;
+
+  var CSS = [
+    '.n3-grp{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1vmin;max-width:min(92vw,110vmin)}',
+    '.n3-grp.scatter{display:block;width:min(70vw,64vmin);height:min(42vh,40vmin)}',
+    '.n3-grp.scatter .n3-o{position:absolute;transform:translate(-50%,-50%)}',
+    '.n3-o{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:1;border-radius:50%;cursor:pointer;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;transition:transform .15s}',
+    '.n3-o.ct{transform:scale(.9)}',
+    '.n3-o.ct::after{content:attr(data-n);position:absolute;right:-.3em;top:-.35em;background:#E8604C;color:#fff;font:900 .36em system-ui,sans-serif;border-radius:999px;min-width:1.4em;height:1.4em;display:flex;align-items:center;justify-content:center;border:2px solid #fff}',
+    '.n3-plate{background:#fff;border:.5vmin solid #E9D9BB;border-radius:50%/40%;padding:2vmin 3vmin;min-width:24vmin;min-height:16vmin;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -1vmin 0 #F6ECD8}',
+    '.n3-big{font-size:clamp(70px,22vmin,220px);font-weight:900;color:#3A2E1F;line-height:1;font-variant-numeric:tabular-nums}',
+    '.n3-card{background:#fff;border:.6vmin solid #2B2F3A;border-radius:2.6vmin;padding:1vmin 4vmin;box-shadow:0 1vmin 0 #D9C9A8;display:flex;flex-direction:column;align-items:center;gap:1vmin}',
+    '.n3-tray{display:grid;gap:1vmin;background:#F6E3BE;border-radius:2.4vmin;padding:1.4vmin;border:.5vmin solid #D9B97E}',
+    '.n3-egg{width:min(13vmin,15vw);height:min(13vmin,15vw);border-radius:50%;background:#FFF8EA;border:.4vmin solid #D9B97E;display:flex;align-items:center;justify-content:center;font-size:min(9vmin,11vw);cursor:pointer;box-shadow:inset 0 .8vmin 0 rgba(0,0,0,.06)}',
+    '.n3-egg.on{background:#FFE7A8}',
+    '.n3-cv{touch-action:none;background:#fff;border:.6vmin solid #E9D9BB;border-radius:2.6vmin;box-shadow:0 .8vmin 0 #F0DDBB}',
+    '.n3-wr{display:flex;align-items:center;justify-content:center;gap:3vmin;flex:1;min-height:0;width:100%}',
+    '.n3-side{display:flex;flex-direction:column;align-items:center;gap:1.4vmin}',
+    '.n3-mt{display:flex;justify-content:space-between;width:100%;max-width:120vmin;gap:6vmin;position:relative;flex:1;min-height:0;align-items:stretch}',
+    '.n3-col{display:flex;flex-direction:column;justify-content:space-around;gap:1.4vmin;z-index:1}',
+    '.n3-mb{border:none;background:#fff;border-radius:2.4vmin;box-shadow:0 .7vmin 0 #E3CFA9;padding:1vmin 2vmin;min-height:11vmin;min-width:13vmin;display:flex;align-items:center;justify-content:center;font:900 clamp(30px,8vmin,80px) system-ui,sans-serif;color:#3A2E1F}',
+    '.n3-mb.sel{outline:.7vmin solid #FFC400;outline-offset:.3vmin}',
+    '.n3-mb.done{background:#E6F6E9;box-shadow:0 .7vmin 0 #3BA55C;pointer-events:none}',
+    '.n3-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}',
+    '.n3-track{display:grid;grid-template-columns:repeat(8,1fr);gap:1.2vmin;width:min(94vw,120vmin)}',
+    '.n3-cell{aspect-ratio:1;border-radius:50%;border:.5vmin solid #D9B97E;background:#FFF8EA;display:flex;align-items:center;justify-content:center;font:900 clamp(14px,3vmin,30px) system-ui,sans-serif;color:#B79B6A;cursor:pointer;position:relative}',
+    '.n3-cell.st{background:#E6F6E9;border-color:#3BA55C;color:#2A7D44}',
+    '.n3-cell.fin{background:#FFF4C2;border-color:#F2B705}',
+    '.n3-cell .tok{position:absolute;font-size:clamp(24px,6vmin,60px)}',
+    '.n3-cell.hop{animation:p3beat .3s}',
+    '@keyframes p3beat{50%{transform:scale(1.18);background:#FFF4C2}}',
+    '.n3-die{border:none;background:#fff;border-radius:2.6vmin;box-shadow:0 .8vmin 0 #E3CFA9;padding:1vmin;display:flex;align-items:center;gap:1.4vmin;font:900 clamp(20px,4vmin,36px) system-ui,sans-serif;color:#3A2E1F}',
+    '.n3-die.roll svg{animation:n3spin .5s}',
+    '@keyframes n3spin{to{transform:rotate(360deg)}}',
+    '.n3-spoon{display:flex;gap:1.6vmin;align-items:flex-end}',
+    '.n3-sp{border:none;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center}',
+    '.n3-sp i{display:block;width:7vmin;height:9vmin;border-radius:50%;background:#C9CED6;border:.4vmin solid #7D8794}',
+    '.n3-sp b{display:block;width:2vmin;height:14vmin;background:#C9CED6;border:.4vmin solid #7D8794;border-top:none;border-radius:0 0 1vmin 1vmin;margin-top:-.4vmin}',
+    '.n3-sp.out{transform:translateY(-4vmin)}',
+    '.n3-sp em{font:900 6vmin system-ui,sans-serif;color:#3A2E1F;font-style:normal;margin-top:-13vmin;position:relative}'
+  ].join('\n');
+  (function () { if (document.getElementById('n3-style')) return; var s = document.createElement('style'); s.id = 'n3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  var OBJ = [['🍬', '사탕'], ['🍎', '사과'], ['⚽', '공'], ['🚗', '자동차'], ['🐟', '물고기'], ['🌸', '꽃'], ['⭐', '별'], ['🍓', '딸기'], ['🐥', '병아리'], ['🎈', '풍선'], ['✏️', '연필'], ['🧦', '양말'], ['🍪', '쿠키'], ['🦋', '나비'], ['🐞', '무당벌레']];
+  var N = G.NATIVE, S = G.SINO;
+
+  /* 물체 모음 그리기 */
+  function group(n, ch, arr, size) {
+    var g = G.el('div', 'n3-grp' + (arr === 'scatter' ? ' scatter' : ''));
+    var sz = size || (n > 6 ? 'min(8vmin,9vw)' : 'min(11vmin,12vw)');
+    var pts = arr === 'scatter' ? scatterPts(n) : null;
+    if (arr === 'dice' && n <= 6) { g.style.display = 'grid'; g.style.gridTemplateColumns = 'repeat(' + (n <= 3 ? n : n === 4 ? 2 : 3) + ',auto)'; }
+    if (arr === 'two') { g.style.display = 'grid'; g.style.gridTemplateColumns = 'repeat(5,auto)'; }
+    for (var i = 0; i < n; i++) {
+      var o = G.el('span', 'n3-o', ch); o.style.fontSize = sz;
+      if (pts) { o.style.left = pts[i][0] + '%'; o.style.top = pts[i][1] + '%'; }
+      g.appendChild(o);
+    }
+    return g;
+  }
+  function scatterPts(n) {
+    var pts = [], t = 0;
+    while (pts.length < n && t < 3000) {
+      t++; var p = [10 + Math.random() * 80, 14 + Math.random() * 72];
+      if (pts.every(function (q) { return Math.hypot((q[0] - p[0]) * 1.3, q[1] - p[1]) > (n > 6 ? 19 : 24); })) pts.push(p);
+    }
+    while (pts.length < n) pts.push([10 + Math.random() * 80, 14 + Math.random() * 72]);
+    return pts;
+  }
+  // 하나씩 눌러 세기
+  function countable(g, ctx, onAll) {
+    var c = 0, items = g.querySelectorAll('.n3-o');
+    Array.prototype.forEach.call(items, function (o) {
+      o.addEventListener('click', function () {
+        if (o.classList.contains('ct') || App._busy) return;
+        c++; o.classList.add('ct'); o.setAttribute('data-n', c); ctx.sfx('tap'); ctx.speak(N[c]);
+        if (c === items.length && onAll) onAll(c);
+      });
+    });
+  }
+  function numHtml(n, size) { return '<span class="g3-num" style="font-size:' + (size || '9vmin') + '">' + n + '</span>'; }
+  function rangeOf(s) { return { lo: s.lo, hi: s.hi }; }
+  function pickNums(lo, hi, count) { var pool = [], o = []; for (var i = 0; i < count; i++) { if (!pool.length) pool = G.shuffle(G.range(lo, hi)); o.push(pool.pop()); } return o; }
+
+  var ARR_OPT = { key: 'arr', label: '늘어놓기', options: [{ value: 'line', label: '한 줄' }, { value: 'dice', label: '주사위처럼' }, { value: 'scatter', label: '흩어서' }], default: 'line' };
+  var CH_OPT = { key: 'choices', label: '보기 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '개' };
+  var TAP_OPT = { key: 'tap', label: '눌러서 세기', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], default: 'on' };
+  function rangeOpt(lo, hi, def) {
+    var o = []; for (var a = lo; a <= hi; a++) o.push(a);
+    return [{ key: 'lo', label: '가장 작은 수', type: 'stepper', min: lo, max: hi, step: 1, default: def[0] }, { key: 'hi', label: '가장 큰 수', type: 'stepper', min: lo, max: hi, step: 1, default: def[1] }];
+  }
+  function fixR(s) { var lo = Math.min(s.lo, s.hi), hi = Math.max(s.lo, s.hi); return { lo: lo, hi: hi }; }
+
+  /* ---------- 썸네일 ---------- */
+  function thCount(ch, n, ans) { var s = ''; for (var i = 0; i < n; i++) s += G.tEmo(ch, 30 + (i % 5) * 34, 34 + Math.floor(i / 5) * 30, 26); [ans - 1, ans, ans + 1].forEach(function (v, k) { s += '<rect x="' + (42 + k * 42) + '" y="84" width="36" height="36" rx="8" fill="' + (v === ans ? '#E6F6E9' : '#fff') + '" stroke="' + (v === ans ? '#3BA55C' : '#E3CFA9') + '" stroke-width="2.5"/>' + G.tTxt(v, 60 + k * 42, 103, 24); }); return G.thumb(s); }
+
+  /* =========== 엔진 1: 세고 고르기 (숫자/손가락/수 이름) =========== */
+  function countApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#4FA3E0',
+      thumb: function () { return cfg.thumb ? cfg.thumb() : thCount(cfg.emo || '🍬', cfg.thN || 3, cfg.thN || 3); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([CH_OPT, ARR_OPT, TAP_OPT]),
+      quickKeys: ['lo', 'hi', 'choices'],
+      levels: G.lv(cfg.levels, function (p) { return thCount(cfg.emo || '🍬', p.hi > 6 ? 7 : 3, p.hi > 6 ? 7 : 3); }),
+      makeRound: function (s, count) { var r = fixR(s); return pickNums(r.lo, r.hi, count).map(function (n) { return { n: n, o: G.pick(OBJ), arr: s.arr, ch: s.choices, tap: s.tap === 'on', lo: cfg.min, hi: Math.max(cfg.max, r.hi) }; }); },
+      promptText: function (p) { return cfg.ask(p); },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: cfg.q(p), tag: cfg.tag, color: cfg.color || '#4FA3E0', say: cfg.ask(p) });
+        var plate = G.el('div', 'n3-plate'); var g = group(p.n, p.o[0], p.arr); plate.appendChild(g);
+        if (p.n === 0) plate.innerHTML = '<span style="font-size:5vmin;color:#C9B48C;font-weight:800">(비어 있어요)</span>';
+        f.main.appendChild(plate);
+        if (p.tap || (ctx.tries || 0) >= 1) countable(g, ctx);
+        var lo = cfg.optLo != null ? cfg.optLo : Math.min(p.lo, 1);
+        var opts = G.numOptions(p.n, lo, Math.max(p.hi, p.n + 1), p.ch);
+        G.choices(f.ch, opts.map(function (v) { return cfg.opt(v); }), p.n, ctx, {
+          goodSay: cfg.good(p), badSay: '하나씩 짚으며 다시 세어 봐요.'
+        });
+      }
+    });
+  }
+
+  /* =========== 엔진 2: 숫자 보고 그림 고르기 =========== */
+  function pickPicApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#3FAE5A',
+      thumb: function () { return G.thumb(G.tTxt(cfg.thN || 3, 40, 65, 64) + '<rect x="80" y="14" width="104" height="46" rx="10" fill="#E6F6E9" stroke="#3BA55C" stroke-width="2.5"/>' + G.tEmo('🍎', 105, 37, 24) + G.tEmo('🍎', 132, 37, 24) + G.tEmo('🍎', 159, 37, 24) + '<rect x="80" y="70" width="104" height="46" rx="10" fill="#fff" stroke="#E3CFA9" stroke-width="2.5"/>' + G.tEmo('🍎', 118, 93, 24) + G.tEmo('🍎', 146, 93, 24)); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([CH_OPT, ARR_OPT]),
+      quickKeys: ['lo', 'hi', 'choices'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s); return pickNums(r.lo, r.hi, count).map(function (n) { return { n: n, o: G.pick(OBJ), arr: s.arr, ch: s.choices, lo: cfg.min, hi: Math.max(cfg.max, r.hi) }; }); },
+      promptText: function (p) { return '숫자 ' + S[p.n] + '. ' + N[p.n] + '만큼 있는 것을 찾아요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<span class="n3-big" style="font-size:12vmin">' + p.n + '</span>&nbsp;만큼 있는 것을 찾아요', tag: cfg.tag, color: cfg.color || '#3FAE5A', say: '숫자 ' + S[p.n] + '. ' + N[p.n] + '만큼 있는 것을 찾아요.' });
+        f.main.remove(); f.ch.style.flex = '1'; f.ch.style.alignContent = 'center';
+        var opts = G.numOptions(p.n, Math.max(cfg.min, 1), Math.max(p.hi, p.n + 1), p.ch);
+        G.choices(f.ch, opts.map(function (v) { return { html: group(v, p.o[0], p.arr === 'scatter' ? 'line' : p.arr, opts.length > 3 ? 'min(5.6vmin,6vw)' : 'min(7vmin,8vw)').outerHTML, value: v, aria: p.o[1] + ' ' + v }; }), p.n, ctx, {
+          goodSay: p.o[1] + ' ' + N[p.n] + ', ' + S[p.n] + '(이)에요.', badSay: '하나씩 세어 봐요.'
+        }).forEach(function (b) { b.style.maxWidth = '44vw'; b.style.padding = '2vmin'; });
+      }
+    });
+  }
+
+  /* =========== 엔진 3: 숫자 따라 쓰기 =========== */
+  function arc(cx, cy, r, ry, a0, a1, st) { var pts = [], n = Math.max(8, Math.ceil(Math.abs(a1 - a0) / (st || 8))); for (var i = 0; i <= n; i++) { var a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + (ry || r) * Math.sin(a)]); } return pts; }
+  var DIG = {
+    0: [arc(50, 70, 32, 54, -90, -450)],
+    1: [[[38, 28], [52, 15], [52, 126]]],
+    2: [arc(50, 46, 30, 30, -165, 25).concat([[18, 126], [84, 126]])],
+    3: [arc(47, 41, 27, 26, -155, 90).concat(arc(47, 97, 31, 29, -90, 150))],
+    4: [[[58, 15], [16, 94], [86, 94]], [[64, 48], [64, 128]]],
+    5: [[[30, 15], [28, 64]].concat(arc(50, 92, 32, 32, -125, 150)), [[30, 15], [80, 15]]],
+    6: [[[74, 18], [52, 26], [34, 44], [24, 70]].concat(arc(52, 96, 30, 30, 180, -180))],
+    7: [[[18, 18], [82, 18], [40, 126]]],
+    8: [arc(50, 42, 25, 25, 90, -270).concat(arc(50, 97, 30, 29, -90, 270))],
+    9: [arc(50, 44, 28, 28, 0, -360).concat([[78, 44], [72, 126]])]
+  };
+  G._DIG = DIG;
+  function samples(digit) {
+    var out = [];
+    DIG[digit].forEach(function (st) { for (var i = 0; i < st.length - 1; i++) { var a = st[i], b = st[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(d / 3)); for (var j = 0; j < k; j++) out.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); } out.push(st[st.length - 1]); });
+    return out;
+  }
+  function digitSvg(d, op, arrows, sw) {
+    var s = '<svg viewBox="0 0 100 140" style="width:100%;height:100%">';
+    DIG[d].forEach(function (st, k) {
+      s += '<polyline points="' + st.map(function (p) { return p.join(','); }).join(' ') + '" fill="none" stroke="#9A8A70" stroke-opacity="' + op + '" stroke-width="' + (sw || 16) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      if (arrows) {
+        s += '<polyline points="' + st.map(function (p) { return p.join(','); }).join(' ') + '" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>';
+        s += '<circle cx="' + st[0][0] + '" cy="' + st[0][1] + '" r="7" fill="#3BA55C"/>' + '<text x="' + st[0][0] + '" y="' + (st[0][1] + 0.5) + '" font-size="9" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">' + (k + 1) + '</text>';
+      }
+    });
+    return s + '</svg>';
+  }
+  function traceApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#9B59B6',
+      thumb: function () { return G.thumb('<g transform="translate(70 8) scale(.8)">' + digitSvg(cfg.thD, .35, true).replace('style="width:100%;height:100%"', 'width="100" height="140"') + '</g><path d="M70 30 q20 -18 40 0" stroke="#E8604C" stroke-width="5" fill="none" stroke-linecap="round"/>'); },
+      settings: [
+        { key: 'digits', label: '숫자', options: cfg.sets, default: cfg.sets[0].value },
+        { key: 'guide', label: '본보기', options: [{ value: 'strong', label: '진하게+순서' }, { value: 'light', label: '흐리게' }, { value: 'none', label: '거의 없이' }], default: 'strong' },
+        { key: 'tol', label: '얼마나 정확히', options: [{ value: 16, label: '넉넉히' }, { value: 12, label: '보통' }, { value: 9, label: '꼼꼼히' }], default: 16 },
+        { key: 'order', label: '순서', options: [{ value: 'seq', label: '차례대로' }, { value: 'rand', label: '섞어서' }], default: 'seq' }
+      ],
+      quickKeys: ['digits', 'guide', 'tol'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) {
+        var ds = String(s.digits).split('').map(Number), o = [];
+        for (var i = 0; i < count; i++) o.push({ d: s.order === 'seq' ? ds[i % ds.length] : G.pick(ds), guide: s.guide, tol: s.tol });
+        return o;
+      },
+      promptText: function (p) { return '숫자 ' + p.d + '(을)를 따라 써요. ' + S[p.d] + '.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>' + p.d + '</b> 를 읽고 써요 · ' + S[p.d] + (p.d > 0 ? ' (' + N[p.d] + ')' : ''), tag: '읽고 쓰기', color: cfg.color || '#9B59B6', say: '숫자 ' + S[p.d] + '. ' + S[p.d] + '(을)를 따라 써 봐요.' });
+        var wr = G.el('div', 'n3-wr');
+        var side = G.el('div', 'n3-side');
+        var mod = G.el('div', 'n3-card', '<span class="n3-big" style="font-size:16vmin">' + p.d + '</span>' + (p.d > 0 ? group(p.d, '●', 'two', '2.6vmin').outerHTML : '<span style="font-size:3vmin;color:#8A7550">없어요</span>'));
+        side.appendChild(mod); wr.appendChild(side);
+        var box = G.el('div', ''); box.style.position = 'relative';
+        var H = Math.min(stage.clientHeight * 0.66, stage.clientWidth * 0.75), W = H * 100 / 140;
+        box.style.width = W + 'px'; box.style.height = H + 'px';
+        var gOp = p.guide === 'strong' ? .38 : p.guide === 'light' ? .2 : .07;
+        if ((ctx.tries || 0) >= 2) gOp = .38;
+        var gd = G.el('div', '', digitSvg(p.d, gOp, p.guide === 'strong' || (ctx.tries || 0) >= 2)); gd.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+        var cv = G.el('canvas', 'n3-cv'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:transparent';
+        var bg = G.el('div', 'n3-cv'); bg.style.cssText = 'position:absolute;inset:0';
+        box.appendChild(bg); box.appendChild(gd); box.appendChild(cv); wr.appendChild(box);
+        f.main.appendChild(wr);
+        var dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+        var c2 = cv.getContext('2d'); c2.scale(dpr, dpr); c2.lineCap = 'round'; c2.lineJoin = 'round'; c2.strokeStyle = '#E8604C'; c2.lineWidth = Math.max(8, W * 0.09);
+        var pts = [], cur = null, sc = W / 100;
+        function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left), (e.clientY - r.top)]; }
+        cv.addEventListener('pointerdown', function (e) { if (App._busy) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} cur = pos(e); pts.push([cur[0] / sc, cur[1] / sc]); c2.beginPath(); c2.moveTo(cur[0], cur[1]); c2.lineTo(cur[0] + .1, cur[1]); c2.stroke(); });
+        cv.addEventListener('pointermove', function (e) { if (!cur) return; var q = pos(e); c2.beginPath(); c2.moveTo(cur[0], cur[1]); c2.lineTo(q[0], q[1]); c2.stroke(); cur = q; pts.push([q[0] / sc, q[1] / sc]); });
+        ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { cur = null; }); });
+        var clr = G.el('button', 'g3-go alt', '지우기'), ok = G.el('button', 'g3-go', '다 썼어요');
+        clr.addEventListener('click', function () { if (App._busy) return; pts = []; c2.clearRect(0, 0, W, H); ctx.sfx('tap'); });
+        ok.addEventListener('click', function () {
+          if (App._busy) return;
+          if (pts.length < 5) { ctx.speak('본보기를 따라 숫자를 써 봐요.'); return; }
+          var smp = samples(p.d), tol = +p.tol;
+          var cov = smp.filter(function (a) { return pts.some(function (b) { return Math.hypot(a[0] - b[0], a[1] - b[1]) < tol; }); }).length / smp.length;
+          var prec = pts.filter(function (b) { return smp.some(function (a) { return Math.hypot(a[0] - b[0], a[1] - b[1]) < tol * 1.8; }); }).length / pts.length;
+          if (cov >= 0.78 && prec >= 0.72) ctx.correct({ say: S[p.d] + '(을)를 바르게 썼어요!' });
+          else { ctx.wrong({ say: cov < 0.78 ? '빠진 곳이 있어요. 처음부터 끝까지 따라 써요.' : '선 밖으로 나갔어요. 본보기 위에 써요.' }); }
+        });
+        f.ch.appendChild(clr); f.ch.appendChild(ok);
+      }
+    });
+  }
+
+  /* =========== 엔진 4: 수 읽기 (숫자 ↔ 읽는 말) =========== */
+  function readApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#F06CA8',
+      thumb: function () { return G.thumb(G.tTxt(cfg.thN, 50, 65, 70) + '<rect x="100" y="20" width="84" height="40" rx="10" fill="#E6F6E9" stroke="#3BA55C" stroke-width="2.5"/>' + G.tTxt(S[cfg.thN] + '·' + N[cfg.thN], 142, 40, 18) + '<rect x="100" y="72" width="84" height="40" rx="10" fill="#fff" stroke="#E3CFA9" stroke-width="2.5"/>' + G.tTxt(S[cfg.thN + 1] + '·' + N[cfg.thN + 1], 142, 92, 18)); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([CH_OPT,
+        { key: 'dir', label: '방향', options: [{ value: 'hear', label: '듣고 숫자 찾기' }, { value: 'see', label: '숫자 보고 읽는 말' }, { value: 'mix', label: '섞어서' }], default: 'hear' }]),
+      quickKeys: ['lo', 'hi', 'dir'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s); return pickNums(r.lo, r.hi, count).map(function (n) { return { n: n, dir: s.dir === 'mix' ? G.pick(['hear', 'see']) : s.dir, ch: s.choices, lo: cfg.min, hi: Math.max(cfg.max, r.hi), word: G.pick(['sino', 'native']) }; }); },
+      promptText: function (p) { return p.dir === 'hear' ? (p.word === 'sino' ? S[p.n] : N[p.n]) + '. 어떤 숫자일까요?' : '이 숫자를 어떻게 읽을까요?'; },
+      render: function (stage, p, ctx) {
+        var opts = G.numOptions(p.n, p.lo, Math.max(p.hi, p.n + 1), p.ch);
+        if (p.dir === 'hear') {
+          var w = p.word === 'sino' || p.n === 0 ? S[p.n] : N[p.n];
+          var f = G.frame(stage, ctx, { prompt: '🔊 “' + w + '” 는 어떤 숫자일까요?', tag: '수 읽기', color: cfg.color || '#F06CA8', say: w + '. ' + w + '(은)는 어떤 숫자일까요?' });
+          var sp = G.el('button', 'g3-go alt', '🔊 다시 듣기'); sp.addEventListener('click', function () { ctx.speak(w); }); f.main.appendChild(sp);
+          G.choices(f.ch, opts.map(function (v) { return { html: numHtml(v, '11vmin'), value: v }; }), p.n, ctx, { goodSay: p.n + '(은)는 ' + S[p.n] + (p.n ? ', ' + N[p.n] : '') + '이에요.' });
+        } else {
+          var f2 = G.frame(stage, ctx, { prompt: '이 숫자를 어떻게 읽을까요?', tag: '수 읽기', color: cfg.color || '#F06CA8' });
+          f2.main.appendChild(G.el('div', 'n3-card', '<span class="n3-big">' + p.n + '</span>'));
+          G.choices(f2.ch, opts.map(function (v) { return { html: '<span style="font-size:6vmin">' + S[v] + '</span>', label: v ? N[v] : '아무것도 없어요', value: v, aria: S[v] }; }), p.n, ctx, { wide: true, goodSay: S[p.n] + '라고 읽어요.' });
+          f2.ch.querySelectorAll('.g3-b').forEach(function (b) { b.addEventListener('pointerdown', function () { ctx.speak(S[b.__v]); }); });
+        }
+      }
+    });
+  }
+
+  /* =========== 엔진 5: 한눈에 세기 =========== */
+  function quickApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#F5C518',
+      thumb: function () { return G.thumb('<g transform="translate(20 15)">' + G.dots(cfg.thN || 4, { size: '100' }).replace(/style="[^"]*"/, 'width="90" height="90"') + '</g>' + G.tTxt('⏱', 150, 40, 30) + G.tTxt(cfg.thN || 4, 150, 95, 44)); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([CH_OPT,
+        { key: 'sec', label: '보여 주는 시간', options: [{ value: 0, label: '계속' }, { value: 3, label: '3초' }, { value: 2, label: '2초' }, { value: 1, label: '1초' }], default: 2 },
+        { key: 'look', label: '모양', options: [{ value: 'dice', label: '주사위 점' }, { value: 'frame', label: '10칸 틀' }, { value: 'obj', label: '물건' }, { value: 'scatter', label: '흩어진 물건' }], default: 'dice' }]),
+      quickKeys: ['hi', 'sec', 'look'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s); return pickNums(r.lo, r.hi, count).map(function (n) { return { n: n, sec: s.sec, look: s.look, ch: s.choices, lo: cfg.min, hi: Math.max(cfg.max, r.hi), o: G.pick(OBJ) }; }); },
+      promptText: function () { return '한눈에 보고 몇 개인지 골라요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>한눈에</b> 보고 몇 개인지 골라요', tag: '한눈에 세기', color: cfg.color || '#F5C518' });
+        var shown = G.el('div', 'g3-board');
+        var look = p.look === 'dice' && p.n > 6 ? 'frame' : p.look;
+        if (look === 'dice') shown.innerHTML = G.dots(p.n, { size: '30vmin' });
+        else if (look === 'frame') shown.innerHTML = G.dots(p.n, { row: true, size: '26vmin' });
+        else shown.appendChild(group(p.n, p.o[0], look === 'scatter' ? 'scatter' : 'dice'));
+        f.main.appendChild(shown);
+        var sec = (ctx.tries || 0) >= 2 ? 0 : +p.sec;
+        var again = null;
+        if (sec > 0) {
+          G.later(ctx, function () { shown.style.visibility = 'hidden'; again = G.el('button', 'g3-go alt', '👀 다시 보기'); again.style.position = 'absolute'; again.addEventListener('click', function () { shown.style.visibility = ''; again.remove(); G.later(ctx, function () { shown.style.visibility = 'hidden'; f.main.appendChild(again); }, sec * 1000); }); f.main.appendChild(again); }, sec * 1000);
+        }
+        G.choices(f.ch, G.numOptions(p.n, Math.max(1, p.lo), Math.max(p.hi, p.n + 1), p.ch).map(function (v) { return { html: numHtml(v, '10vmin'), value: v }; }), p.n, ctx, {
+          onGood: function () { shown.style.visibility = ''; if (again) again.remove(); }, goodSay: N[p.n] + ', ' + S[p.n] + '(이)에요.', badSay: '다시 보고 세어 봐요.'
+        });
+      }
+    });
+  }
+
+  /* =========== 엔진 6: 수만큼 채우기 (달걀판) / 손가락 =========== */
+  function fillApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#F39A3B',
+      thumb: function () { var s = ''; for (var i = 0; i < (cfg.cells || 5); i++) { var x = 30 + (i % 5) * 30, y = (cfg.cells || 5) > 5 ? 70 + Math.floor(i / 5) * 30 : 85; s += '<circle cx="' + x + '" cy="' + y + '" r="12" fill="' + (i < 3 ? '#FFE7A8' : '#FFF8EA') + '" stroke="#D9B97E" stroke-width="2"/>' + (i < 3 ? G.tEmo('🥚', x, y, 18) : ''); } return G.thumb(G.tTxt('3', 100, 32, 40) + s); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([
+        { key: 'cells', label: '달걀판', options: [{ value: 5, label: '5칸' }, { value: 10, label: '10칸' }], default: cfg.cells || 5 },
+        { key: 'show', label: '문제 보여 주기', options: [{ value: 'numdot', label: '숫자+점' }, { value: 'num', label: '숫자' }, { value: 'hear', label: '듣기만' }], default: 'numdot' }]),
+      quickKeys: ['lo', 'hi', 'show'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s); var cells = Math.max(s.cells, r.hi > 5 ? 10 : 5); return pickNums(r.lo, Math.min(r.hi, cells), count).map(function (n) { return { n: n, cells: cells, show: s.show, o: G.pick([['🥚', '달걀'], ['🍬', '사탕'], ['🔴', '솜 방울'], ['🍓', '딸기']]) }; }); },
+      promptText: function (p) { return N[p.n] + '만큼 칸을 채워요. 숫자 ' + S[p.n] + '.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: (p.show === 'hear' ? '🔊 들은 수' : '<span class="n3-big" style="font-size:11vmin">' + p.n + '</span>') + '&nbsp;만큼 ' + p.o[1] + '(을)를 놓아요', tag: '수만큼 놓기', color: cfg.color || '#F39A3B', say: p.o[1] + '(을)를 ' + N[p.n] + '만큼 놓아요. ' + S[p.n] + '.' });
+        if (p.show === 'numdot') f.q.appendChild(G.el('span', '', G.dots(p.n, { size: '9vmin', row: p.n > 6 })));
+        var tray = G.el('div', 'n3-tray'); tray.style.gridTemplateColumns = 'repeat(5,auto)';
+        var on = 0, cells = [];
+        var cnt = G.el('div', 'g3-q', '0'); cnt.style.minWidth = '14vmin';
+        for (var i = 0; i < p.cells; i++) (function () {
+          var c = G.el('button', 'n3-egg'); cells.push(c);
+          c.addEventListener('click', function () {
+            if (App._busy) return;
+            if (c.classList.contains('on')) { c.classList.remove('on'); c.innerHTML = ''; on--; } else { c.classList.add('on'); c.innerHTML = '<span class="g3-e">' + p.o[0] + '</span>'; on++; ctx.speak(N[on]); }
+            ctx.sfx('tap'); cnt.textContent = on;
+          });
+          tray.appendChild(c);
+        })();
+        f.main.appendChild(tray); f.main.appendChild(cnt);
+        var ok = G.el('button', 'g3-go', '다 놓았어요');
+        ok.addEventListener('click', function () {
+          if (App._busy) return;
+          if (on === p.n) ctx.correct({ say: N[p.n] + '만큼 놓았어요. ' + S[p.n] + '!' });
+          else ctx.wrong({ rerender: false, say: on > p.n ? '너무 많아요. 하나씩 세어 봐요.' : '조금 더 놓아요. 하나씩 세어 봐요.' });
+        });
+        f.ch.appendChild(ok);
+      }
+    });
+  }
+
+  /* =========== 엔진 7: 숫자와 물건 잇기 =========== */
+  function matchApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#4FA3E0',
+      thumb: function () { return G.thumb([1, 2, 3].map(function (v, i) { return G.tTxt(v, 36, 26 + i * 40, 28); }).join('') + G.tEmo('🍓', 150, 26, 20) + G.tEmo('🍓', 140, 66, 20) + G.tEmo('🍓', 162, 66, 20) + G.tEmo('🍓', 130, 106, 20) + G.tEmo('🍓', 150, 106, 20) + G.tEmo('🍓', 170, 106, 20) + '<path d="M52 26L120 66M52 66L118 26" stroke="#3BA55C" stroke-width="4" stroke-linecap="round"/>'); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([{ key: 'pairs', label: '짝 수', type: 'stepper', min: 2, max: 5, step: 1, default: 3, unit: '쌍' }]),
+      quickKeys: ['lo', 'hi', 'pairs'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s), out = []; for (var i = 0; i < count; i++) { var k = Math.min(s.pairs, r.hi - r.lo + 1); out.push({ ns: G.shuffle(G.range(r.lo, r.hi)).slice(0, k), o: G.pick(OBJ) }); } return out; },
+      promptText: function () { return '숫자와 같은 수만큼 있는 그림을 이어요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '숫자와 <b>같은 수</b>의 그림을 이어요', tag: '숫자와 물건 잇기', color: cfg.color || '#4FA3E0' });
+        f.ch.remove();
+        var mt = G.el('div', 'n3-mt'), L = G.el('div', 'n3-col'), R = G.el('div', 'n3-col'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'n3-svg'); mt.appendChild(svg); mt.appendChild(L); mt.appendChild(R);
+        var sel = null, left = 0;
+        p.ns.forEach(function (n) { var b = G.el('button', 'n3-mb', String(n)); b.__n = n; b.__side = 'L'; L.appendChild(b); });
+        G.shuffle(p.ns).forEach(function (n) { var b = G.el('button', 'n3-mb', group(n, p.o[0], 'line', p.ns.length > 3 ? 'min(5vmin,5vw)' : 'min(6.5vmin,6vw)').outerHTML); b.__n = n; b.__side = 'R'; b.style.maxWidth = '48vw'; R.appendChild(b); });
+        f.main.appendChild(mt);
+        function line(a, b) {
+          var r0 = mt.getBoundingClientRect(), ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+          var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          l.setAttribute('x1', ra.right - r0.left); l.setAttribute('y1', ra.top + ra.height / 2 - r0.top);
+          l.setAttribute('x2', rb.left - r0.left); l.setAttribute('y2', rb.top + rb.height / 2 - r0.top);
+          l.setAttribute('stroke', '#3BA55C'); l.setAttribute('stroke-width', '6'); l.setAttribute('stroke-linecap', 'round');
+          svg.appendChild(l);
+        }
+        mt.addEventListener('click', function (e) {
+          var b = e.target.closest && e.target.closest('.n3-mb'); if (!b || App._busy || b.classList.contains('done')) return;
+          if (!sel || sel.__side === b.__side) { if (sel) sel.classList.remove('sel'); sel = b; b.classList.add('sel'); ctx.sfx('tap'); if (b.__side === 'L') ctx.speak(S[b.__n]); return; }
+          var a = sel; sel.classList.remove('sel'); sel = null;
+          if (a.__n === b.__n) {
+            a.classList.add('done'); b.classList.add('done'); line(a.__side === 'L' ? a : b, a.__side === 'L' ? b : a); ctx.sfx('snap'); left++;
+            if (left === p.ns.length) G.later(ctx, function () { ctx.correct({ say: '모두 바르게 이었어요!' }); }, 500);
+          } else {
+            ctx.wrong({ rerender: false, say: '그림을 하나씩 세어 봐요.' });
+            G.later(ctx, function () { if ((ctx.tries || 0) >= 2) { var want = (a.__side === 'L' ? R : L).querySelectorAll('.n3-mb'); Array.prototype.forEach.call(want, function (x) { x.classList.toggle('g3-hint', x.__n === a.__n && !x.classList.contains('done')); }); } }, 1700);
+          }
+        });
+      }
+    });
+  }
+
+  /* =========== 엔진 8: 많고 적음 (두 모음) =========== */
+  function moreApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#3FAE5A',
+      thumb: function () { var s = '<rect x="10" y="20" width="85" height="90" rx="12" fill="#E6F6E9" stroke="#3BA55C" stroke-width="3"/><rect x="105" y="20" width="85" height="90" rx="12" fill="#fff" stroke="#E3CFA9" stroke-width="3"/>'; for (var i = 0; i < 4; i++) s += G.tEmo('🍪', 32 + (i % 2) * 40, 45 + Math.floor(i / 2) * 38, 26); s += G.tEmo('🍪', 147, 65, 26); return G.thumb(s); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([
+        { key: 'ask', label: '묻는 것', options: [{ value: 'more', label: '많은 쪽' }, { value: 'less', label: '적은 쪽' }, { value: 'mix', label: '섞어서' }], default: 'mix' },
+        { key: 'gap', label: '개수 차이', options: [{ value: 3, label: '크게' }, { value: 1, label: '작게도' }], default: 1 },
+        { key: 'arr', label: '늘어놓기', options: [{ value: 'line', label: '줄 맞춰' }, { value: 'scatter', label: '흩어서' }], default: 'line' }]),
+      quickKeys: ['hi', 'ask', 'gap'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) {
+        var r = fixR(s), out = [];
+        for (var i = 0; i < count; i++) {
+          var a, b, t = 0; do { a = G.rint(Math.max(1, r.lo), r.hi); b = G.rint(Math.max(1, r.lo), r.hi); t++; } while (t < 200 && (Math.abs(a - b) < +s.gap));
+          if (a === b) b = a === r.hi ? a - 1 : a + 1;
+          out.push({ a: a, b: b, ask: s.ask === 'mix' ? G.pick(['more', 'less']) : s.ask, arr: s.arr, o: G.pick(OBJ) });
+        }
+        return out;
+      },
+      promptText: function (p) { return '어느 쪽이 더 ' + (p.ask === 'more' ? '많은가요?' : '적은가요?'); },
+      render: function (stage, p, ctx) {
+        var word = p.ask === 'more' ? '많은' : '적은';
+        var f = G.frame(stage, ctx, { prompt: p.o[1] + '(이)가 더 <b>' + word + '</b> 쪽을 골라요', tag: '많고 적음', color: cfg.color || '#3FAE5A', say: p.o[1] + '(이)가 더 ' + word + ' 쪽을 골라요.' });
+        f.main.remove(); f.ch.style.flex = '1';
+        var ans = p.ask === 'more' ? (p.a > p.b ? 'a' : 'b') : (p.a < p.b ? 'a' : 'b');
+        var items = [['a', p.a], ['b', p.b]].map(function (x) {
+          var g = group(x[1], p.o[0], p.arr === 'scatter' ? 'scatter' : 'line', 'min(9vmin,8vw)');
+          if (p.arr !== 'scatter') { g.style.display = 'grid'; g.style.gridTemplateColumns = 'repeat(' + Math.min(5, Math.max(p.a, p.b)) + ',auto)'; g.style.justifyContent = 'start'; }
+          else { g.style.width = 'min(40vw,46vmin)'; g.style.height = 'min(40vh,40vmin)'; }
+          return { html: g.outerHTML, value: x[0], aria: x[1] + '개' };
+        });
+        G.choices(f.ch, items, ans, ctx, { goodSay: (ans === 'a' ? p.a : p.b) + '개가 ' + (ans === 'a' ? p.b : p.a) + '개보다 더 ' + (p.ask === 'more' ? '많아요.' : '적어요.'), badSay: '하나씩 짝을 지어 세어 봐요.' })
+          .forEach(function (b) { b.style.flex = '1'; b.style.maxWidth = '46vw'; b.style.alignItems = 'flex-start'; b.style.padding = '2vmin'; b.style.minHeight = '40vh'; });
+      }
+    });
+  }
+
+  /* =========== 엔진 9: 큰 수 작은 수 =========== */
+  function bigApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#E8604C',
+      thumb: function () { return G.thumb('<rect x="20" y="20" width="70" height="90" rx="12" fill="#fff" stroke="#E3CFA9" stroke-width="3"/>' + G.tTxt(cfg.thA || 2, 55, 65, 54) + '<rect x="110" y="20" width="70" height="90" rx="12" fill="#E6F6E9" stroke="#3BA55C" stroke-width="3"/>' + G.tTxt(cfg.thB || 4, 145, 65, 54)); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([
+        { key: 'ask', label: '묻는 것', options: [{ value: 'big', label: '큰 수' }, { value: 'small', label: '작은 수' }, { value: 'mix', label: '섞어서' }], default: 'mix' },
+        { key: 'help', label: '점 그림', options: [{ value: 'on', label: '함께 보기' }, { value: 'off', label: '숫자만' }], default: 'on' },
+        { key: 'n', label: '수 카드', type: 'stepper', min: 2, max: 3, step: 1, default: 2, unit: '장' }]),
+      quickKeys: ['hi', 'ask', 'help'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s), out = []; for (var i = 0; i < count; i++) { var ns = G.shuffle(G.range(r.lo, r.hi)).slice(0, Math.min(s.n, r.hi - r.lo + 1)); out.push({ ns: ns, ask: s.ask === 'mix' ? G.pick(['big', 'small']) : s.ask, help: s.help === 'on' }); } return out; },
+      promptText: function (p) { return (p.ns.length > 2 ? '가장 ' : '더 ') + (p.ask === 'big' ? '큰 수' : '작은 수') + '를 골라요.'; },
+      render: function (stage, p, ctx) {
+        var w = (p.ns.length > 2 ? '가장 ' : '더 ') + (p.ask === 'big' ? '큰 수' : '작은 수');
+        var f = G.frame(stage, ctx, { prompt: '<b>' + w + '</b>(을)를 골라요', tag: '수의 크기 비교', color: cfg.color || '#E8604C', say: w + '(을)를 골라요.' });
+        f.main.remove(); f.ch.style.flex = '1'; f.ch.style.alignContent = 'center';
+        var ans = p.ask === 'big' ? Math.max.apply(null, p.ns) : Math.min.apply(null, p.ns);
+        var help = p.help || (ctx.tries || 0) >= 2;
+        G.choices(f.ch, p.ns.map(function (v) { return { html: numHtml(v, '16vmin') + (help ? '<div style="margin-top:1vmin">' + G.dots(v, { size: '11vmin', row: true }) + '</div>' : ''), value: v }; }), ans, ctx, { goodSay: ans + '(이)가 ' + w + '(이)에요.', badSay: '점을 세어 비교해 봐요.' })
+          .forEach(function (b) { b.style.minWidth = '26vmin'; });
+      }
+    });
+  }
+
+  /* =========== 엔진 10: 0 알기 =========== */
+  function zeroApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#8A7550',
+      thumb: function () { return G.thumb('<ellipse cx="55" cy="70" rx="42" ry="26" fill="#fff" stroke="#E9D9BB" stroke-width="3"/>' + G.tTxt('0', 55, 70, 40, '#E8604C') + '<ellipse cx="148" cy="70" rx="42" ry="26" fill="#fff" stroke="#E9D9BB" stroke-width="3"/>' + G.tEmo('🍪', 135, 68, 22) + G.tEmo('🍪', 160, 68, 22)); },
+      settings: [{ key: 'task', label: '활동', options: [{ value: 'eat', label: '하나씩 먹으며 0까지' }, { value: 'find', label: '0인 접시 찾기' }, { value: 'read', label: '몇 개인지 숫자로' }, { value: 'mix', label: '섞어서' }], default: 'mix' },
+        { key: 'hi', label: '가장 큰 수', type: 'stepper', min: 2, max: 9, step: 1, default: 5 }, CH_OPT],
+      quickKeys: ['task', 'hi', 'choices'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var t = s.task === 'mix' ? ['eat', 'find', 'read'][i % 3] : s.task; out.push({ t: t, n: t === 'read' ? (i % 2 ? 0 : G.rint(0, s.hi)) : G.rint(2, Math.min(5, s.hi)), hi: s.hi, ch: s.choices, o: G.pick(OBJ) }); } return out; },
+      promptText: function (p) { return p.t === 'eat' ? '하나씩 눌러 먹어요. 다 먹으면 몇 개일까요?' : p.t === 'find' ? '아무것도 없는 접시를 찾아요. 영이에요.' : '접시에 몇 개 있을까요?'; },
+      render: function (stage, p, ctx) {
+        var c = cfg.color || '#8A7550';
+        if (p.t === 'find') {
+          var f = G.frame(stage, ctx, { prompt: '<b>0</b> 인 접시(아무것도 없는 접시)를 찾아요', tag: '0 알기', color: c, say: '아무것도 없는 접시를 찾아요. 아무것도 없으면 영이에요.' });
+          f.main.remove(); f.ch.style.flex = '1'; f.ch.style.alignContent = 'center';
+          var ns = [0].concat(G.shuffle(G.range(1, Math.min(p.hi, 5))).slice(0, p.ch - 1));
+          G.choices(f.ch, G.shuffle(ns).map(function (v) { return { html: '<div class="n3-plate" style="min-width:20vmin">' + (v ? group(v, p.o[0], 'dice', '5vmin').outerHTML : '') + '</div>', value: v, aria: v + '개' }; }), 0, ctx, { goodSay: '아무것도 없어요. 영, 0이에요.' });
+          return;
+        }
+        if (p.t === 'read') {
+          var f2 = G.frame(stage, ctx, { prompt: '접시에 <b>몇 개</b> 있나요?', tag: '0 알기', color: c });
+          var pl = G.el('div', 'n3-plate'); if (p.n) pl.appendChild(group(p.n, p.o[0], 'dice')); else pl.style.minHeight = '22vmin'; pl.style.minWidth = '40vmin';
+          f2.main.appendChild(pl);
+          G.choices(f2.ch, G.numOptions(p.n, 0, Math.max(3, p.hi), p.ch).map(function (v) { return { html: numHtml(v, '11vmin'), value: v }; }), p.n, ctx, { goodSay: p.n ? N[p.n] + ', ' + S[p.n] + '(이)에요.' : '아무것도 없으면 영, 0이에요.' });
+          return;
+        }
+        var f3 = G.frame(stage, ctx, { prompt: p.o[1] + '(을)를 하나씩 눌러 <b>먹어요</b>', tag: '0 알기', color: c, say: p.o[1] + '(이)가 ' + N[p.n] + ' 개 있어요. 하나씩 눌러서 먹어요.' });
+        var pl3 = G.el('div', 'n3-plate'); pl3.style.minWidth = '50vmin'; pl3.style.minHeight = '24vmin';
+        var g = group(p.n, p.o[0], 'line'); pl3.appendChild(g); f3.main.appendChild(pl3);
+        var cn = G.el('div', 'g3-q', '<span class="n3-big" style="font-size:12vmin">' + p.n + '</span>'); f3.main.appendChild(cn);
+        var left = p.n;
+        Array.prototype.forEach.call(g.children, function (o) {
+          o.addEventListener('click', function () {
+            if (App._busy || o.style.visibility === 'hidden') return;
+            o.style.visibility = 'hidden'; left--; ctx.sfx('pop'); cn.innerHTML = '<span class="n3-big" style="font-size:12vmin">' + (left ? left : '?') + '</span>';
+            ctx.speak(left ? N[left] : '다 먹었어요. 몇 개 남았을까요?');
+            if (!left) G.choices(f3.ch, [0, 1, 2].map(function (v) { return { html: numHtml(v, '11vmin'), value: v }; }), 0, ctx, { goodSay: '아무것도 없으면 영, 0이에요.', onGood: function () { cn.innerHTML = '<span class="n3-big" style="font-size:12vmin;color:#E8604C">0</span>'; } });
+          });
+        });
+      }
+    });
+  }
+
+  /* =========== 엔진 11: 숟가락 숫자 놀이 =========== */
+  function spoonApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#B05BD6',
+      thumb: function () { return G.thumb('<rect x="20" y="60" width="60" height="60" rx="8" fill="#F6E3BE" stroke="#D9B97E" stroke-width="3"/><ellipse cx="50" cy="28" rx="13" ry="16" fill="#C9CED6" stroke="#7D8794" stroke-width="2.5"/><rect x="46" y="42" width="8" height="30" fill="#C9CED6" stroke="#7D8794" stroke-width="2"/>' + G.tTxt('3', 50, 29, 18) + G.tEmo('🍬', 120, 60, 26) + G.tEmo('🍬', 150, 60, 26) + G.tEmo('🍬', 135, 95, 26)); },
+      settings: rangeOpt(cfg.min, cfg.max, cfg.def).concat([{ key: 'help', label: '점 그림', options: [{ value: 'on', label: '함께' }, { value: 'off', label: '숫자만' }], default: 'on' }]),
+      quickKeys: ['lo', 'hi', 'help'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var r = fixR(s); return pickNums(r.lo, r.hi, count).map(function (n) { return { n: n, help: s.help === 'on', o: G.pick([['🍬', '사탕'], ['🍪', '쿠키'], ['🍓', '딸기']]) }; }); },
+      promptText: function () { return '숟가락을 하나 뽑아요. 숟가락의 숫자만큼 담아요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '숟가락을 뽑고 <b>숫자만큼</b> 접시에 담아요', tag: '숟가락 숫자 놀이', color: cfg.color || '#B05BD6' });
+        var sp = G.el('div', 'n3-spoon'), picked = false;
+        var area = G.el('div', 'n3-wr'); area.style.flexWrap = 'wrap';
+        G.range(1, 5).forEach(function () {
+          var b = G.el('button', 'n3-sp', '<i></i><b></b>');
+          b.addEventListener('click', function () {
+            if (picked || App._busy) return; picked = true; b.classList.add('out'); b.querySelector('i').innerHTML = '<span style="display:flex;height:100%;align-items:center;justify-content:center;font:900 5.4vmin system-ui">' + p.n + '</span>';
+            ctx.sfx('pop'); ctx.speak('숫자 ' + S[p.n] + '. ' + p.o[1] + '(을)를 ' + N[p.n] + ' 개 담아요.');
+            if (p.help) f.q.appendChild(G.el('span', '', G.dots(p.n, { size: '8vmin', row: p.n > 6 })));
+            play();
+          });
+          sp.appendChild(b);
+        });
+        f.main.appendChild(sp); f.main.appendChild(area);
+        function play() {
+          var jar = G.el('div', 'g3-tray'), plate = G.el('div', 'n3-plate'), put = 0;
+          plate.style.minWidth = '40vmin'; plate.style.minHeight = '20vmin'; plate.style.flexWrap = 'wrap'; plate.style.gap = '1vmin';
+          for (var i = 0; i < 9; i++) (function () {
+            var c = G.el('button', 'g3-pc', G.emo(p.o[0], '7vmin')); c.style.minWidth = c.style.minHeight = '11vmin';
+            c.addEventListener('click', function () { if (App._busy) return; c.remove(); var o = G.el('span', 'n3-o', p.o[0]); o.style.fontSize = '7vmin'; plate.appendChild(o); put++; ctx.sfx('tap'); ctx.speak(N[put]); o.addEventListener('click', function () { if (App._busy) return; o.remove(); put--; jar.appendChild(c); ctx.sfx('tap'); }); });
+            jar.appendChild(c);
+          })();
+          area.appendChild(jar); area.appendChild(plate);
+          var ok = G.el('button', 'g3-go', '다 담았어요');
+          ok.addEventListener('click', function () { if (App._busy) return; if (put === p.n) ctx.correct({ say: N[p.n] + ' 개를 담았어요!' }); else ctx.wrong({ rerender: false, say: put > p.n ? '너무 많아요. 접시의 것을 눌러 빼요.' : '더 담아요. 하나씩 세어 봐요.' }); });
+          f.ch.appendChild(ok);
+        }
+      }
+    });
+  }
+
+  /* =========== 엔진 12: 주사위 말판 놀이 =========== */
+  function boardApp(cfg) {
+    G.reg({
+      id: cfg.id, group: 'g3num', title: cfg.title, color: cfg.color || '#B05BD6',
+      thumb: function () { var s = ''; for (var i = 0; i < 8; i++) s += '<circle cx="' + (20 + i * 23) + '" cy="40" r="10" fill="' + (i === 2 ? '#FFF4C2' : '#FFF8EA') + '" stroke="#D9B97E" stroke-width="2"/>'; return G.thumb(s + G.tEmo('🐰', 66, 36, 20) + '<g transform="translate(80 66)">' + G.dots(3, {}).replace(/style="[^"]*"/, 'width="50" height="50"') + '</g>'); },
+      settings: [{ key: 'die', label: '주사위', options: [{ value: 3, label: '1~3' }, { value: 6, label: '1~6' }, { value: 9, label: '1~9' }], default: 6 },
+        { key: 'face', label: '주사위 면', options: [{ value: 'dot', label: '점' }, { value: 'num', label: '숫자' }], default: 'dot' },
+        { key: 'help', label: '도움', options: [{ value: 'on', label: '한 칸씩 함께' }, { value: 'off', label: '스스로' }], default: 'off' }],
+      quickKeys: ['die', 'face', 'help'],
+      levels: G.lv(cfg.levels),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var r = G.rint(1, s.die); out.push({ start: G.rint(0, 15 - r - 1), roll: r, face: s.face, help: s.help === 'on' }); } return out; },
+      promptText: function () { return '주사위를 던지고 나온 수만큼 말을 옮겨요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '주사위를 던지고 <b>나온 수만큼</b> 가요', tag: '말판 놀이', color: cfg.color || '#B05BD6' });
+        var tr = G.el('div', 'n3-track'), cells = [];
+        for (var i = 0; i < 16; i++) { var c = G.el('button', 'n3-cell' + (i === 0 ? ' st' : i === 15 ? ' fin' : ''), i === 0 ? '출발' : i === 15 ? '도착' : ''); c.__i = i; tr.appendChild(c); cells.push(c); }
+        var tok = G.el('span', 'tok', '<span class="g3-e">🐰</span>'); cells[p.start].appendChild(tok);
+        f.main.appendChild(tr);
+        var rolled = false;
+        var die = G.el('button', 'n3-die', G.dots(1, { size: '13vmin' }) + '<span>주사위 던지기</span>');
+        die.addEventListener('click', function () {
+          if (rolled || App._busy) return; rolled = true; die.classList.add('roll'); ctx.sfx('pop');
+          G.later(ctx, function () {
+            die.innerHTML = (p.face === 'num' || p.roll > 6 ? '<span class="n3-big" style="font-size:11vmin;padding:0 3vmin">' + p.roll + '</span>' : G.dots(p.roll, { size: '13vmin' })) + '<span>' + N[p.roll] + '! 도착할 칸을 눌러요</span>';
+            ctx.speak(N[p.roll] + '! ' + N[p.roll] + ' 칸을 가요. 도착할 칸을 눌러요.');
+            if (p.help || (ctx.tries || 0) >= 2) { for (var k = 1; k <= p.roll; k++) (function (k) { G.later(ctx, function () { var c = cells[p.start + k]; c.textContent = k; c.classList.add('hop'); ctx.speak(N[k]); }, 900 + k * 700); })(k); }
+          }, 550);
+        });
+        f.ch.appendChild(die);
+        tr.addEventListener('click', function (e) {
+          var c = e.target.closest && e.target.closest('.n3-cell'); if (!c || !rolled || App._busy) return;
+          if (c.__i === p.start + p.roll) {
+            var k = 0; (function hop() { k++; if (k > p.roll) { G.later(ctx, function () { ctx.correct({ say: N[p.roll] + ' 칸 갔어요!' }); }, 300); return; } cells[p.start + k].appendChild(tok); cells[p.start + k].classList.add('hop'); ctx.sfx('tap'); ctx.speak(N[k]); G.later(ctx, hop, 520); })();
+          } else ctx.wrong({ rerender: false, say: '말이 있는 칸 다음부터 하나, 둘 세며 가요.' });
+        });
+      }
+    });
+  }
+
+  /* ================= 2단원: 5까지의 수 ================= */
+  var OPT_NUM = function (v) { return { html: numHtml(v, '11vmin'), value: v }; };
+  countApp({
+    id: 'g3-count5', title: '세고 숫자 고르기 (5까지 · 2~11차시)', tag: '하나~다섯', color: '#4FA3E0', min: 1, max: 5, def: [1, 5], thN: 3,
+    q: function (p) { return p.o[1] + '(은)는 <b>몇 개</b>인가요?'; },
+    ask: function (p) { return p.o[1] + '(은)는 몇 개인가요? 하나씩 세어 봐요.'; },
+    opt: OPT_NUM, good: function (p) { return N[p.n] + '! ' + p.o[1] + ' ' + N[p.n] + '(은)는 ' + S[p.n] + '(이)에요.'; },
+    levels: [
+      ['쉬움', '하나·둘·셋', '1~3, 보기 2개, 눌러서 세기', { lo: 1, hi: 3, choices: 2, arr: 'line', tap: 'on' }],
+      ['쉬움', '넷·다섯까지', '1~5, 보기 2개, 눌러서 세기', { lo: 1, hi: 5, choices: 2, arr: 'line', tap: 'on' }],
+      ['보통', '5까지 세기', '1~5, 보기 3개', { lo: 1, hi: 5, choices: 3, arr: 'dice', tap: 'on' }],
+      ['도전', '흩어진 것 세기', '1~5, 보기 4개, 스스로 세기', { lo: 1, hi: 5, choices: 4, arr: 'scatter', tap: 'off' }]
+    ]
+  });
+  pickPicApp({ id: 'g3-pick5', title: '숫자만큼 있는 그림 찾기 (5까지 · 6·10차시)', tag: '숫자와 그림', min: 1, max: 5, def: [1, 5], thN: 3,
+    levels: [['쉬움', '1~3 · 둘 중에', '보기 2개', { lo: 1, hi: 3, choices: 2, arr: 'line' }], ['보통', '1~5 · 셋 중에', '보기 3개', { lo: 1, hi: 5, choices: 3, arr: 'line' }], ['도전', '1~5 · 넷 중에', '주사위처럼 놓인 그림', { lo: 1, hi: 5, choices: 4, arr: 'dice' }]] });
+  traceApp({ id: 'g3-write5', title: '1~5 읽고 쓰기 (5까지 · 3·5·7·9·11차시)', thD: 2, sets: [{ value: '12345', label: '1~5' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' }, { value: '5', label: '5' }],
+    levels: [['쉬움', '진하게 따라 쓰기', '시작점·순서 표시, 넉넉히', { digits: '12345', guide: 'strong', tol: 16, order: 'seq' }], ['보통', '흐리게 따라 쓰기', '본보기를 흐리게', { digits: '12345', guide: 'light', tol: 12, order: 'seq' }], ['도전', '보고 쓰기', '본보기 거의 없이, 섞어서', { digits: '12345', guide: 'none', tol: 12, order: 'rand' }]] });
+  readApp({ id: 'g3-read5', title: '수를 읽어요 (일·하나 · 5까지)', min: 1, max: 5, def: [1, 5], thN: 3,
+    levels: [['쉬움', '듣고 숫자 찾기', '1~3, 보기 2개', { lo: 1, hi: 3, choices: 2, dir: 'hear' }], ['보통', '듣고 숫자 찾기', '1~5, 보기 3개', { lo: 1, hi: 5, choices: 3, dir: 'hear' }], ['도전', '숫자 보고 읽기', '1~5, 읽는 말 고르기', { lo: 1, hi: 5, choices: 3, dir: 'mix' }]] });
+  quickApp({ id: 'g3-quick5', title: '한눈에 수 세기 (5까지 · 12차시)', min: 1, max: 5, def: [1, 5], thN: 4,
+    levels: [['쉬움', '계속 보며 세기', '1~3, 주사위 점', { lo: 1, hi: 3, choices: 2, sec: 0, look: 'dice' }], ['보통', '2초 보고', '1~5, 주사위 점', { lo: 1, hi: 5, choices: 3, sec: 2, look: 'dice' }], ['도전', '1초 · 물건', '1~5, 흩어진 물건', { lo: 1, hi: 5, choices: 4, sec: 1, look: 'scatter' }]] });
+  fillApp({ id: 'g3-fill5', title: '수만큼 달걀판 채우기 (5까지 · 13차시)', min: 1, max: 5, def: [1, 5], cells: 5,
+    levels: [['쉬움', '숫자+점 보고', '1~3, 5칸 달걀판', { lo: 1, hi: 3, cells: 5, show: 'numdot' }], ['보통', '숫자 보고', '1~5', { lo: 1, hi: 5, cells: 5, show: 'num' }], ['도전', '듣고 채우기', '1~5, 소리로만', { lo: 1, hi: 5, cells: 5, show: 'hear' }]] });
+  countApp({
+    id: 'g3-finger5', title: '손가락으로 나타내기 (5까지 · 13차시)', tag: '손가락 수', color: '#F06CA8', min: 1, max: 5, def: [1, 5], thN: 3, optLo: 1,
+    thumb: function () { return G.thumb(G.tEmo('🌸', 40, 40, 26) + G.tEmo('🌸', 75, 40, 26) + G.tEmo('🌸', 110, 40, 26) + '<g transform="translate(70 62) scale(.6)">' + G.fingers(3).replace(/style="[^"]*"/, 'width="100" height="116"') + '</g>'); },
+    q: function (p) { return p.o[1] + ' 수만큼 <b>손가락</b>(을)를 편 그림은?'; },
+    ask: function (p) { return p.o[1] + '의 수만큼 손가락을 편 그림을 골라요.'; },
+    opt: function (v) { return { html: G.fingers(v, '15vmin'), value: v, aria: '손가락 ' + v + '개' }; }, good: function (p) { return '손가락 ' + N[p.n] + '! ' + S[p.n] + '(이)에요.'; },
+    levels: [['쉬움', '1~3 손가락', '보기 2개', { lo: 1, hi: 3, choices: 2, arr: 'line', tap: 'on' }], ['보통', '1~5 손가락', '보기 3개', { lo: 1, hi: 5, choices: 3, arr: 'line', tap: 'on' }], ['도전', '흩어진 것', '보기 4개', { lo: 1, hi: 5, choices: 4, arr: 'scatter', tap: 'off' }]]
+  });
+  matchApp({ id: 'g3-match5', title: '숫자와 물건 잇기 (5까지 · 14차시)', min: 1, max: 5, def: [1, 5],
+    levels: [['쉬움', '두 쌍 잇기', '1~3', { lo: 1, hi: 3, pairs: 2 }], ['보통', '세 쌍 잇기', '1~5', { lo: 1, hi: 5, pairs: 3 }], ['도전', '다섯 쌍 잇기', '1~5 모두', { lo: 1, hi: 5, pairs: 5 }]] });
+  moreApp({ id: 'g3-more5', title: '많은 것과 적은 것 (5까지 · 15차시)', min: 1, max: 5, def: [1, 5],
+    levels: [['쉬움', '많은 쪽 찾기', '차이가 커요, 줄 맞춰', { lo: 1, hi: 5, ask: 'more', gap: 3, arr: 'line' }], ['보통', '많은 쪽·적은 쪽', '줄 맞춰', { lo: 1, hi: 5, ask: 'mix', gap: 1, arr: 'line' }], ['도전', '흩어진 것 비교', '차이가 작아요', { lo: 1, hi: 5, ask: 'mix', gap: 1, arr: 'scatter' }]] });
+  bigApp({ id: 'g3-big5', title: '큰 수와 작은 수 (5까지 · 16차시)', min: 1, max: 5, def: [1, 5], thA: 2, thB: 4,
+    levels: [['쉬움', '더 큰 수', '점 그림과 함께', { lo: 1, hi: 5, ask: 'big', help: 'on', n: 2 }], ['보통', '큰 수·작은 수', '점 그림과 함께', { lo: 1, hi: 5, ask: 'mix', help: 'on', n: 2 }], ['도전', '숫자만 보고', '세 수 중 가장 큰·작은 수', { lo: 1, hi: 5, ask: 'mix', help: 'off', n: 3 }]] });
+  spoonApp({ id: 'g3-spoon5', title: '숟가락 숫자 놀이 (5까지 · 18차시 놀이)', min: 1, max: 5, def: [1, 5],
+    levels: [['쉬움', '1~3 담기', '점 그림과 함께', { lo: 1, hi: 3, help: 'on' }], ['보통', '1~5 담기', '점 그림과 함께', { lo: 1, hi: 5, help: 'on' }], ['도전', '숫자만 보고', '1~5', { lo: 1, hi: 5, help: 'off' }]] });
+
+  /* ================= 4단원: 9까지의 수 ================= */
+  countApp({
+    id: 'g3-count9', title: '여섯~아홉 세고 숫자 고르기 (9까지 · 2~12차시)', tag: '여섯~아홉', color: '#4FA3E0', min: 1, max: 9, def: [6, 9], thN: 7, emo: '🍓',
+    q: function (p) { return p.o[1] + '(은)는 <b>몇 개</b>인가요?'; },
+    ask: function (p) { return p.o[1] + '(은)는 몇 개인가요? 하나씩 세어 봐요.'; },
+    opt: OPT_NUM, good: function (p) { return N[p.n] + '! ' + N[p.n] + '(은)는 ' + S[p.n] + '(이)에요.'; },
+    levels: [
+      ['쉬움', '여섯·일곱', '6~7, 보기 2개, 눌러서 세기', { lo: 6, hi: 7, choices: 2, arr: 'line', tap: 'on' }],
+      ['쉬움', '여덟·아홉', '8~9, 보기 2개, 눌러서 세기', { lo: 8, hi: 9, choices: 2, arr: 'line', tap: 'on' }],
+      ['보통', '6~9 세기', '보기 3개', { lo: 6, hi: 9, choices: 3, arr: 'line', tap: 'on' }],
+      ['도전', '1~9 흩어서', '보기 4개, 스스로 세기', { lo: 1, hi: 9, choices: 4, arr: 'scatter', tap: 'off' }]
+    ]
+  });
+  countApp({
+    id: 'g3-finger9', title: '세고 손가락으로 나타내기 (9까지 · 2·5·8·11차시)', tag: '손가락 수', color: '#F06CA8', min: 1, max: 9, def: [6, 9], thN: 7, optLo: 1,
+    thumb: function () { return G.thumb('<g transform="translate(40 10) scale(.9)">' + G.fingers(7).replace(/style="[^"]*"/, 'width="130" height="116"') + '</g>'); },
+    q: function (p) { return p.o[1] + ' 수만큼 <b>손가락</b>(을)를 편 그림은?'; },
+    ask: function (p) { return p.o[1] + '의 수만큼 손가락을 편 그림을 골라요.'; },
+    opt: function (v) { return { html: G.fingers(v, '13vmin'), value: v, aria: '손가락 ' + v + '개' }; }, good: function (p) { return '손가락 ' + N[p.n] + '! ' + S[p.n] + '(이)에요.'; },
+    levels: [['쉬움', '여섯·일곱', '보기 2개', { lo: 6, hi: 7, choices: 2, arr: 'line', tap: 'on' }], ['보통', '6~9', '보기 3개', { lo: 6, hi: 9, choices: 3, arr: 'line', tap: 'on' }], ['도전', '1~9 흩어서', '보기 3개, 스스로 세기', { lo: 1, hi: 9, choices: 3, arr: 'scatter', tap: 'off' }]]
+  });
+  pickPicApp({ id: 'g3-pick9', title: '숫자만큼 있는 그림 찾기 (9까지 · 3·6·9·12차시)', tag: '숫자와 그림', min: 1, max: 9, def: [6, 9], thN: 6,
+    levels: [['쉬움', '6~7 · 둘 중에', '보기 2개', { lo: 6, hi: 7, choices: 2, arr: 'line' }], ['보통', '6~9 · 셋 중에', '보기 3개', { lo: 6, hi: 9, choices: 3, arr: 'line' }], ['도전', '1~9 · 넷 중에', '보기 4개', { lo: 1, hi: 9, choices: 4, arr: 'line' }]] });
+  traceApp({ id: 'g3-write9', title: '6~9 읽고 쓰기 (9까지 · 4·7·10·13차시)', thD: 6, sets: [{ value: '6789', label: '6~9' }, { value: '6', label: '6' }, { value: '7', label: '7' }, { value: '8', label: '8' }, { value: '9', label: '9' }, { value: '0123456789', label: '0~9 모두' }],
+    levels: [['쉬움', '진하게 따라 쓰기', '시작점·순서 표시', { digits: '6789', guide: 'strong', tol: 16, order: 'seq' }], ['보통', '흐리게 따라 쓰기', '6~9', { digits: '6789', guide: 'light', tol: 12, order: 'seq' }], ['도전', '0~9 보고 쓰기', '섞어서, 본보기 거의 없이', { digits: '0123456789', guide: 'none', tol: 12, order: 'rand' }]] });
+  readApp({ id: 'g3-read9', title: '수를 읽어요 (육·여섯 · 9까지)', min: 0, max: 9, def: [6, 9], thN: 6,
+    levels: [['쉬움', '듣고 숫자 찾기', '6~9, 보기 2개', { lo: 6, hi: 9, choices: 2, dir: 'hear' }], ['보통', '듣고 숫자 찾기', '0~9, 보기 3개', { lo: 0, hi: 9, choices: 3, dir: 'hear' }], ['도전', '숫자 보고 읽기', '0~9, 섞어서', { lo: 0, hi: 9, choices: 4, dir: 'mix' }]] });
+  zeroApp({ id: 'g3-zero', title: '0을 알아요 (9까지 · 14·15차시)',
+    levels: [['쉬움', '하나씩 먹으며 0', '다 먹으면 0', { task: 'eat', hi: 3, choices: 2 }], ['보통', '0인 접시 찾기', '보기 3개', { task: 'find', hi: 5, choices: 3 }], ['도전', '섞어서', '먹기·찾기·숫자로', { task: 'mix', hi: 9, choices: 4 }]] });
+  traceApp({ id: 'g3-write0', title: '0 읽고 쓰기 (9까지 · 15차시)', thD: 0, color: '#8A7550', sets: [{ value: '0', label: '0' }, { value: '0123456789', label: '0~9 모두' }],
+    levels: [['쉬움', '진하게 따라 쓰기', '시작점 표시', { digits: '0', guide: 'strong', tol: 16, order: 'seq' }], ['보통', '흐리게', '', { digits: '0', guide: 'light', tol: 12, order: 'seq' }], ['도전', '0~9 섞어 쓰기', '', { digits: '0123456789', guide: 'light', tol: 12, order: 'rand' }]] });
+  quickApp({ id: 'g3-quick9', title: '한눈에 수 세기 (9까지 · 16차시)', min: 1, max: 9, def: [1, 9], thN: 6,
+    levels: [['쉬움', '계속 보며 세기', '1~6 주사위 점', { lo: 1, hi: 6, choices: 2, sec: 0, look: 'dice' }], ['보통', '10칸 틀 3초', '1~9', { lo: 1, hi: 9, choices: 3, sec: 3, look: 'frame' }], ['도전', '물건 2초', '1~9 흩어진 물건', { lo: 1, hi: 9, choices: 4, sec: 2, look: 'scatter' }]] });
+  fillApp({ id: 'g3-fill9', title: '수만큼 놓기 (9까지 · 17차시)', min: 1, max: 9, def: [6, 9], cells: 10,
+    levels: [['쉬움', '숫자+점 보고', '6~9, 10칸', { lo: 6, hi: 9, cells: 10, show: 'numdot' }], ['보통', '숫자 보고', '1~9', { lo: 1, hi: 9, cells: 10, show: 'num' }], ['도전', '듣고 놓기', '1~9 소리로만', { lo: 1, hi: 9, cells: 10, show: 'hear' }]] });
+  matchApp({ id: 'g3-match9', title: '숫자와 물건 잇기 (9까지 · 18차시)', min: 1, max: 9, def: [6, 9],
+    levels: [['쉬움', '두 쌍', '6~9', { lo: 6, hi: 9, pairs: 2 }], ['보통', '세 쌍', '6~9', { lo: 6, hi: 9, pairs: 3 }], ['도전', '네 쌍', '1~9', { lo: 1, hi: 9, pairs: 4 }]] });
+  moreApp({ id: 'g3-more9', title: '많은 것과 적은 것 (9까지 · 19차시)', min: 1, max: 9, def: [1, 9],
+    levels: [['쉬움', '많은 쪽 찾기', '차이가 커요, 줄 맞춰', { lo: 1, hi: 9, ask: 'more', gap: 3, arr: 'line' }], ['보통', '많은 쪽·적은 쪽', '줄 맞춰', { lo: 1, hi: 9, ask: 'mix', gap: 1, arr: 'line' }], ['도전', '흩어진 것 비교', '차이가 작아요', { lo: 4, hi: 9, ask: 'mix', gap: 1, arr: 'scatter' }]] });
+  bigApp({ id: 'g3-big9', title: '큰 수와 작은 수 (9까지 · 20차시)', min: 0, max: 9, def: [1, 9], thA: 6, thB: 9,
+    levels: [['쉬움', '더 큰 수', '점 그림과 함께', { lo: 1, hi: 9, ask: 'big', help: 'on', n: 2 }], ['보통', '큰 수·작은 수', '점 그림과 함께', { lo: 1, hi: 9, ask: 'mix', help: 'on', n: 2 }], ['도전', '0~9 숫자만', '세 수 비교', { lo: 0, hi: 9, ask: 'mix', help: 'off', n: 3 }]] });
+  boardApp({ id: 'g3-board9', title: '주사위 말판 놀이 (9까지 · 22차시 놀이)',
+    levels: [['쉬움', '1~3 주사위', '한 칸씩 함께 세기', { die: 3, face: 'dot', help: 'on' }], ['보통', '점 주사위', '1~6', { die: 6, face: 'dot', help: 'off' }], ['도전', '숫자 주사위', '1~9', { die: 9, face: 'num', help: 'off' }]] });
+})();
+</script>
+<script>
+/* 수학③ 3단원 여러 가지 모양(1) · 7단원 여러 가지 모양(2) */
+(function () {
+  'use strict';
+  if (!window.App || !window.G3) return;
+  var G = window.G3;
+
+  var CSS = [
+    '.s3-mod{display:flex;flex-direction:column;align-items:center;gap:.4vmin}',
+    '.s3-mod small{font-size:clamp(14px,2.6vmin,26px);font-weight:900;color:#5A4A30}',
+    '.s3-obj{font-size:min(13vmin,14vw);line-height:1}',
+    '.s3-baskets{display:flex;gap:2vmin;justify-content:center;width:100%;flex-wrap:wrap}',
+    '.s3-bk{flex:1 1 0;min-width:24vmin;max-width:46vmin;min-height:26vmin;background:#FBEFD9;border:.6vmin solid #D9B97E;border-radius:1vmin 1vmin 4vmin 4vmin;display:flex;flex-direction:column;align-items:center;padding:1vmin;gap:.6vmin}',
+    '.s3-bk .in{display:flex;flex-wrap:wrap;gap:.4vmin;justify-content:center;font-size:7vmin;line-height:1}',
+    '.s3-items{display:flex;flex-wrap:wrap;gap:1.6vmin;justify-content:center}',
+    '.s3-it{border:none;background:#fff;border-radius:2vmin;box-shadow:0 .7vmin 0 #E3CFA9;width:min(14vmin,16vw);height:min(14vmin,16vw);display:flex;align-items:center;justify-content:center;font-size:min(9.5vmin,11vw);line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}',
+    '.s3-it.found{background:#E6F6E9;box-shadow:0 .7vmin 0 #3BA55C;outline:.5vmin solid #3BA55C}',
+    '.s3-it.bad{opacity:.3}',
+    '.s3-shelf{display:flex;flex-direction:column;gap:1vmin;width:100%;align-items:center}',
+    '.s3-bd{position:relative;background:#E8F4FB;border:.6vmin solid #BFD9EA;border-radius:2.4vmin;width:min(70vw,calc((100vh - 330px) * 1.43));aspect-ratio:10/7;max-height:100%}',
+    '.s3-sl{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:1.4vmin;cursor:pointer}',
+    '.s3-sl.empty{outline:.45vmin dashed #8AA9BD;background:rgba(255,255,255,.5)}',
+    '.s3-sl.empty.ask::after{content:"?";font:900 4vmin system-ui;color:#8AA9BD;position:absolute}',
+    '.s3-sl svg{width:100%;height:100%}',
+    '.s3-sl .gh{opacity:.3;width:100%;height:100%}',
+    '.s3-sl.app-over{outline:.6vmin dashed #3BA55C}',
+    '.s3-pal{display:flex;gap:2vmin;justify-content:center}',
+    '.s3-pal .g3-pc{flex-direction:column;gap:.4vmin;font-size:clamp(12px,2.2vmin,20px);font-weight:900;color:#5A4A30;width:min(16vmin,18vw);height:min(18vmin,20vw)}',
+    '.s3-roll{animation:s3roll 1.2s ease-in forwards}',
+    '@keyframes s3roll{to{transform:translateX(60vw) rotate(720deg)}}',
+    '.s3-wob{animation:s3wob .9s ease}',
+    '@keyframes s3wob{30%{transform:rotate(-14deg)}60%{transform:rotate(10deg) translateY(-1vmin)}100%{transform:rotate(80deg) translate(3vmin,2vmin);opacity:.5}}',
+    '.s3-stones{display:flex;align-items:center;gap:2vmin;width:100%;justify-content:center}',
+    '.s3-col{display:flex;flex-direction:column;gap:3vmin}',
+    '.s3-st{border:none;width:min(15vmin,12vw);height:min(15vmin,12vw);border-radius:50%;background:#C9D6DF;box-shadow:0 .8vmin 0 #8FA3B0;display:flex;align-items:center;justify-content:center;font-size:min(8vmin,7vw);line-height:1}',
+    '.s3-st.on{background:#E6F6E9;box-shadow:0 .8vmin 0 #3BA55C}',
+    '.s3-st.past{opacity:.35}',
+    '.s3-st svg{width:80%;height:80%}',
+    '.s3-water{background:linear-gradient(#BFE6FF,#8FD0F5);border-radius:3vmin;padding:3vmin;width:100%;display:flex;justify-content:center}'
+  ].join('\n');
+  (function () { if (document.getElementById('s3-style')) return; var s = document.createElement('style'); s.id = 's3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  var OB = {
+    box: [['🎁', '선물 상자'], ['📦', '택배 상자'], ['🎲', '주사위'], ['🧊', '얼음'], ['🧃', '주스 상자'], ['🧱', '벽돌'], ['📕', '책'], ['🍱', '도시락']],
+    ball: [['⚽', '축구공'], ['🏀', '농구공'], ['⚾', '야구공'], ['🏐', '배구공'], ['🌍', '지구본'], ['🍊', '귤'], ['🔮', '구슬']],
+    cyl: [['🥫', '통조림'], ['🥁', '북'], ['🧻', '휴지'], ['🕯️', '초'], ['🔋', '건전지'], ['🎂', '케이크'], ['🛢️', '드럼통'], ['🥛', '우유 컵']]
+  };
+  var KINDS = ['box', 'ball', 'cyl'];
+  var NM = G.SHAPE_NAME;
+  var COL = { box: '#F39A3B', ball: '#4FA3E0', cyl: '#3FAE5A' };
+  function mod(k, sz) { return '<div class="s3-mod">' + G.shape3d(k, sz || '12vmin', COL[k]) + '<small>' + NM[k] + '</small></div>'; }
+  function objOf(k) { var o = G.pick(OB[k]); return { e: o[0], n: o[1], k: k }; }
+  function thShapes(sel) { return G.thumb('<g transform="translate(14 22)">' + G.shape3d('box', '').replace(/style="[^"]*"/, 'width="56" height="56"') + '</g><g transform="translate(72 22)">' + G.shape3d('ball', '').replace(/style="[^"]*"/, 'width="56" height="56"') + '</g><g transform="translate(130 22)">' + G.shape3d('cyl', '').replace(/style="[^"]*"/, 'width="56" height="56"') + '</g>' + (sel ? '<rect x="' + (10 + KINDS.indexOf(sel) * 58) + '" y="16" width="64" height="72" rx="10" fill="none" stroke="#E8604C" stroke-width="4"/>' : '') + G.tTxt(sel ? NM[sel] : '여러 가지 모양', 100, 108, 18)); }
+
+  /* =========== 이 물건은 무슨 모양? (알아보기) =========== */
+  function nameApp(id, focus, title, lesson) {
+    G.reg({
+      id: id, group: 'g3shape', title: title, color: COL[focus || 'box'],
+      thumb: function () { return thShapes(focus); },
+      settings: [{ key: 'how', label: '고르는 방법', options: [{ value: 'yn', label: '맞아요·아니에요' }, { value: 'three', label: '세 모양 중에서' }], default: 'three' },
+        { key: 'model', label: '모양 그림', options: [{ value: 'on', label: '함께 보기' }, { value: 'off', label: '이름만' }], default: 'on' },
+        { key: 'mixr', label: '다른 모양 섞기', options: [{ value: 0.3, label: '조금' }, { value: 0.6, label: '많이' }], default: 0.3 }],
+      quickKeys: ['how', 'model'],
+      levels: G.lv([['쉬움', '맞아요·아니에요', lesson + ' · ' + NM[focus] + '인지 골라요', { how: 'yn', model: 'on', mixr: 0.3 }], ['보통', '세 모양 중에서', '모양 그림과 함께', { how: 'three', model: 'on', mixr: 0.3 }], ['도전', '이름만 보고', '여러 모양 섞어서', { how: 'three', model: 'off', mixr: 0.6 }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var k = Math.random() < +s.mixr ? G.pick(KINDS.filter(function (x) { return x !== focus; })) : focus; out.push({ o: objOf(k), how: s.how, model: s.model === 'on' }); } return out; },
+      promptText: function (p) { return p.how === 'yn' ? p.o.n + '(은)는 ' + NM[focus] + '인가요?' : p.o.n + '(은)는 무슨 모양인가요?'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: p.how === 'yn' ? p.o.n + '(은)는 <b>' + NM[focus] + '</b>인가요?' : p.o.n + '(은)는 <b>무슨 모양</b>인가요?', tag: '모양 알아보기', color: COL[focus], say: p.how === 'yn' ? G.eun(p.o.n) + ' ' + NM[focus] + '인가요?' : G.eun(p.o.n) + ' 무슨 모양인가요?' });
+        var bd = G.el('div', 'g3-board', '<span class="g3-e s3-obj" style="font-size:22vmin">' + p.o.e + '</span>');
+        if (p.how === 'yn') bd.appendChild(G.el('div', '', mod(focus, '14vmin')));
+        f.main.appendChild(bd);
+        if (p.how === 'yn') {
+          G.choices(f.ch, [{ html: '⭕', label: '맞아요', value: true }, { html: '❌', label: '아니에요', value: false }], p.o.k === focus, ctx, { goodSay: G.eun(p.o.n) + ' ' + NM[p.o.k] + '(이)에요.' });
+        } else {
+          G.choices(f.ch, KINDS.map(function (k) { return { html: p.model ? G.shape3d(k, '13vmin', COL[k]) : '<span style="font-size:5vmin">' + NM[k] + '</span>', label: p.model ? NM[k] : '', value: k, aria: NM[k] }; }), p.o.k, ctx, { goodSay: G.eun(p.o.n) + ' ' + NM[p.o.k] + '(이)에요.', badSay: '평평한 곳과 둥근 곳을 살펴봐요.' });
+        }
+      }
+    });
+  }
+
+  /* =========== 같은 모양 물건 모두 찾기 =========== */
+  function findApp(id, focus, title, lesson) {
+    G.reg({
+      id: id, group: 'g3shape', title: title, color: COL[focus || 'ball'],
+      thumb: function () { var f = focus || 'ball'; return G.thumb('<g transform="translate(8 30)">' + G.shape3d(f, '', COL[f]).replace(/style="[^"]*"/, 'width="60" height="60"') + '</g>' + G.tEmo(OB[f][0][0], 100, 40, 28) + G.tEmo(OB[f === 'box' ? 'ball' : 'box'][1][0], 150, 40, 28) + G.tEmo(OB[f][2][0], 100, 92, 28) + G.tEmo(OB.cyl[0][0], 150, 92, 28) + '<circle cx="100" cy="40" r="22" fill="none" stroke="#3BA55C" stroke-width="4"/><circle cx="100" cy="92" r="22" fill="none" stroke="#3BA55C" stroke-width="4"/>'); },
+      settings: [{ key: 'n', label: '물건 수', type: 'stepper', min: 3, max: 9, step: 1, default: 6, unit: '개' },
+        { key: 't', label: '찾을 물건 수', type: 'stepper', min: 1, max: 4, step: 1, default: 2, unit: '개' }].concat(focus ? [] : [{ key: 'which', label: '찾을 모양', options: [{ value: 'mix', label: '섞어서' }, { value: 'box', label: '상자' }, { value: 'ball', label: '공' }, { value: 'cyl', label: '둥근 기둥' }], default: 'mix' }]),
+      quickKeys: ['n', 't'],
+      levels: G.lv([['쉬움', '네 개 중에서', lesson + ' · 1개 찾기', { n: 4, t: 1 }], ['보통', '여섯 개 중에서', '2개 찾기', { n: 6, t: 2 }], ['도전', '아홉 개 중에서', '3개 찾기', { n: 9, t: 3 }]].map(function (x) { if (!focus) x[3].which = 'mix'; return x; })),
+      makeRound: function (s, count) {
+        var out = [];
+        for (var i = 0; i < count; i++) {
+          var k = focus || (s.which === 'mix' ? KINDS[i % 3] : s.which);
+          var t = Math.min(s.t, s.n - 1), tg = G.shuffle(OB[k]).slice(0, t).map(function (o) { return { e: o[0], n: o[1], k: k }; });
+          var others = G.shuffle(KINDS.filter(function (x) { return x !== k; }).reduce(function (a, x) { return a.concat(OB[x].map(function (o) { return { e: o[0], n: o[1], k: x }; })); }, [])).slice(0, s.n - t);
+          out.push({ k: k, items: G.shuffle(tg.concat(others)) });
+        }
+        return out;
+      },
+      promptText: function (p) { return NM[p.k] + ' 물건을 모두 찾아요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>' + NM[p.k] + '</b> 물건을 모두 찾아요', tag: '모양 찾기', color: COL[p.k], say: NM[p.k] + ' 물건을 모두 찾아요.' });
+        f.ch.remove();
+        var row = G.el('div', 'n3-wr'); row.style.gap = '4vmin';
+        row.appendChild(G.el('div', 'g3-board', mod(p.k, '16vmin')));
+        var box = G.el('div', 's3-items'); box.style.maxWidth = '62vw';
+        var need = p.items.filter(function (x) { return x.k === p.k; }).length, got = 0;
+        p.items.forEach(function (it) {
+          var b = G.el('button', 's3-it', it.e); b.setAttribute('aria-label', it.n);
+          b.addEventListener('click', function () {
+            if (App._busy || b.classList.contains('found')) return;
+            if (it.k === p.k) { b.classList.add('found'); ctx.sfx('pop'); ctx.speak(it.n); got++; if (got === need) G.later(ctx, function () { ctx.correct({ say: NM[p.k] + ' 물건을 모두 찾았어요!' }); }, 500); }
+            else { b.classList.add('bad'); ctx.wrong({ rerender: false, say: G.eun(it.n) + ' ' + NM[it.k] + '(이)에요.' }); G.later(ctx, function () { b.classList.remove('bad'); if ((ctx.tries || 0) >= 2) Array.prototype.forEach.call(box.children, function (x, i) { if (p.items[i].k === p.k && !x.classList.contains('found')) x.classList.add('g3-hint'); }); }, 1700); }
+          });
+          box.appendChild(b);
+        });
+        row.appendChild(box); f.main.appendChild(row);
+      }
+    });
+  }
+
+  /* =========== 모양의 특성: 만지기·쌓기·굴리기 =========== */
+  var FEAT = {
+    touch: [
+      { q: '평평한 부분만 있는 것', say: '평평한 부분만 있고 뾰족한 곳이 있어요. 어떤 모양일까요?', a: 'box', bag: true },
+      { q: '둥근 부분만 있는 것', say: '어디를 만져도 둥글둥글해요. 어떤 모양일까요?', a: 'ball', bag: true },
+      { q: '평평한 부분과 둥근 부분이 모두 있는 것', say: '위아래는 평평하고 옆은 둥글어요. 어떤 모양일까요?', a: 'cyl', bag: true }
+    ],
+    stack: [
+      { q: '잘 쌓을 수 있는 것', say: '높이 잘 쌓을 수 있는 것을 골라요.', a: 'box', pair: ['box', 'ball'] },
+      { q: '쌓기 어려운 것', say: '쌓기 어려운 것을 골라요. 굴러 떨어져요.', a: 'ball', pair: ['box', 'ball', 'cyl'] },
+      { q: '세우면 잘 쌓이는 둥근 것', say: '세워 놓으면 잘 쌓을 수 있는 둥근 모양을 골라요.', a: 'cyl', pair: ['cyl', 'ball'] }
+    ],
+    roll: [
+      { q: '잘 굴러가는 것', say: '잘 굴러가는 것을 골라요.', a: 'ball', pair: ['ball', 'box'] },
+      { q: '굴러가지 않는 것', say: '굴러가지 않는 것을 골라요.', a: 'box', pair: ['box', 'ball', 'cyl'] },
+      { q: '눕히면 잘 굴러가는 것', say: '눕히면 한쪽으로 잘 굴러가는 것을 골라요.', a: 'cyl', pair: ['cyl', 'box'] },
+      { q: '어느 쪽으로든 잘 굴러가는 것', say: '어느 쪽으로든 잘 굴러가는 것을 골라요.', a: 'ball', pair: ['ball', 'cyl', 'box'] }
+    ]
+  };
+  function featApp(id, topic, title, lesson) {
+    G.reg({
+      id: id, group: 'g3shape', title: title, color: topic === 'roll' ? '#4FA3E0' : topic === 'stack' ? '#F39A3B' : '#9B59B6',
+      thumb: function () {
+        if (topic === 'roll') return G.thumb('<g transform="translate(20 40)">' + G.shape3d('ball', '', COL.ball).replace(/style="[^"]*"/, 'width="60" height="60"') + '</g><path d="M90 70h70" stroke="#4FA3E0" stroke-width="5" stroke-dasharray="8 6"/><path d="M150 60l14 10-14 10" fill="none" stroke="#4FA3E0" stroke-width="5"/><rect x="10" y="102" width="180" height="6" fill="#C9B48C"/>');
+        if (topic === 'stack') return G.thumb('<g transform="translate(60 2)">' + G.shape3d('box', '', COL.box).replace(/style="[^"]*"/, 'width="44" height="44"') + '</g><g transform="translate(60 40)">' + G.shape3d('box', '', COL.box).replace(/style="[^"]*"/, 'width="44" height="44"') + '</g><g transform="translate(60 78)">' + G.shape3d('box', '', COL.box).replace(/style="[^"]*"/, 'width="44" height="44"') + '</g><g transform="translate(120 70)">' + G.shape3d('ball', '', COL.ball).replace(/style="[^"]*"/, 'width="44" height="44"') + '</g>');
+        return G.thumb(G.tEmo('👜', 60, 64, 64) + G.tEmo('✋', 92, 40, 30) + G.tTxt('?', 150, 64, 50, '#9B59B6'));
+      },
+      settings: [{ key: 'look', label: '보기', options: [{ value: 'model', label: '모양 그림' }, { value: 'obj', label: '생활 물건' }], default: 'model' },
+        { key: 'qs', label: '문제', options: [{ value: 'easy', label: '기본 질문' }, { value: 'all', label: '모든 질문' }], default: 'easy' }],
+      quickKeys: ['look', 'qs'],
+      levels: G.lv([['쉬움', '모양 그림으로', lesson + ' · 기본 질문', { look: 'model', qs: 'easy' }], ['보통', '생활 물건으로', '기본 질문', { look: 'obj', qs: 'easy' }], ['도전', '모든 질문', '생활 물건, 헷갈리는 질문', { look: 'obj', qs: 'all' }]]),
+      makeRound: function (s, count) { var pool = s.qs === 'easy' ? FEAT[topic].slice(0, 2) : FEAT[topic], out = []; for (var i = 0; i < count; i++) out.push({ f: pool[i % pool.length], look: s.look }); return G.shuffle(out); },
+      promptText: function (p) { return p.f.say; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>' + p.f.q + '</b>' + (p.f.bag ? '은 어떤 모양일까요?' : '을 골라요'), tag: topic === 'touch' ? '만져 보기' : topic === 'stack' ? '쌓아 보기' : '굴려 보기', color: '#9B59B6', say: p.f.say });
+        if (p.f.bag) f.main.appendChild(G.el('div', 'g3-board', '<span class="g3-e" style="font-size:22vmin">👜</span><span class="g3-e" style="font-size:12vmin">✋</span>'));
+        var kinds = p.f.bag ? KINDS : G.shuffle(p.f.pair);
+        var btns = G.choices(f.ch, kinds.map(function (k) { var o = objOf(k); return { html: p.look === 'model' ? G.shape3d(k, '14vmin', COL[k]) : '<span class="g3-e" style="font-size:13vmin">' + o.e + '</span>', label: p.look === 'model' ? NM[k] : o.n, value: k, aria: p.look === 'model' ? NM[k] : o.n }; }), p.f.a, ctx, {
+          delay: 1300, goodSay: NM[p.f.a] + '(이)에요.', badSay: topic === 'roll' ? '평평한 부분이 있으면 잘 굴러가지 않아요.' : topic === 'stack' ? '둥근 부분만 있으면 쌓기 어려워요.' : '평평한 부분이 있는지 살펴봐요.',
+          onGood: function (it, b) { var inner = b.firstElementChild; if (!inner) return; if (topic === 'roll' && /굴러가는/.test(p.f.q) && !/않는/.test(p.f.q)) inner.classList.add('s3-roll'); if (topic === 'stack' && /어려운/.test(p.f.q)) inner.classList.add('s3-wob'); },
+          onBad: function (it, b) { var inner = b.firstElementChild; if (inner && topic === 'stack' && it.value === 'ball') inner.classList.add('s3-wob'); }
+        });
+        btns.forEach(function (b) { b.style.overflow = 'visible'; });
+      }
+    });
+  }
+
+  /* =========== 같은 모양끼리 모으기 (끌어서/눌러서) =========== */
+  var THEME = {
+    class: { box: [['📕', '책'], ['🧃', '주스 상자'], ['🎁', '선물 상자'], ['🧊', '지우개']], ball: [['⚽', '공'], ['🏀', '농구공'], ['🌍', '지구본'], ['🔮', '구슬']], cyl: [['🥫', '풀'], ['🧻', '휴지'], ['🥁', '북'], ['🔋', '건전지']] },
+    shop: { box: [['🍱', '도시락'], ['🧃', '주스'], ['🧈', '버터'], ['🎁', '과자 상자']], ball: [['🍊', '귤'], ['🍈', '멜론'], ['🍡', '경단'], ['🥥', '코코넛']], cyl: [['🥫', '통조림'], ['🎂', '케이크'], ['🥛', '우유'], ['🍯', '꿀단지']] },
+    recycle: { box: [['📦', '택배 상자'], ['🧃', '우유갑'], ['🍱', '도시락 통'], ['🧱', '벽돌']], ball: [['⚽', '헌 공'], ['⚾', '야구공'], ['🔮', '구슬']], cyl: [['🥫', '캔'], ['🧻', '휴지 심'], ['🛢️', '통'], ['🥛', '컵']] }
+  };
+  function sortApp(id, theme, title, lesson) {
+    G.reg({
+      id: id, group: 'g3shape', title: title, color: '#3FAE5A',
+      thumb: function () { return G.thumb(['box', 'ball', 'cyl'].map(function (k, i) { return '<rect x="' + (10 + i * 64) + '" y="60" width="54" height="56" rx="8" fill="#FBEFD9" stroke="#D9B97E" stroke-width="3"/><g transform="translate(' + (20 + i * 64) + ' 66)">' + G.shape3d(k, '', COL[k]).replace(/style="[^"]*"/, 'width="34" height="34"') + '</g>'; }).join('') + G.tEmo(THEME[theme].ball[0][0], 50, 28, 26) + G.tEmo(THEME[theme].box[0][0], 100, 28, 26) + G.tEmo(THEME[theme].cyl[0][0], 150, 28, 26)); },
+      settings: [{ key: 'kinds', label: '모양 종류', type: 'stepper', min: 2, max: 3, step: 1, default: 3, unit: '가지' },
+        { key: 'n', label: '물건 수', type: 'stepper', min: 3, max: 9, step: 1, default: 6, unit: '개' },
+        { key: 'label', label: '바구니 그림', options: [{ value: 'model', label: '모양 그림' }, { value: 'name', label: '이름만' }], default: 'model' }],
+      quickKeys: ['kinds', 'n', 'label'],
+      levels: G.lv([['쉬움', '두 모양 · 4개', lesson, { kinds: 2, n: 4, label: 'model' }], ['보통', '세 모양 · 6개', '모양 그림 바구니', { kinds: 3, n: 6, label: 'model' }], ['도전', '세 모양 · 9개', '이름만 보고 모으기', { kinds: 3, n: 9, label: 'name' }]]),
+      makeRound: function (s, count) {
+        var out = [];
+        for (var i = 0; i < count; i++) {
+          var ks = G.shuffle(KINDS).slice(0, s.kinds), items = [];
+          for (var j = 0; j < s.n; j++) { var k = ks[j % ks.length]; var o = THEME[theme][k][Math.floor(j / ks.length) % 4]; items.push({ e: o[0], n: o[1], k: k }); }
+          out.push({ ks: ks, items: G.shuffle(items), label: s.label });
+        }
+        return out;
+      },
+      promptText: function () { return '같은 모양끼리 바구니에 모아요. 물건을 눌러서 바구니로 옮겨요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>같은 모양끼리</b> 바구니에 모아요', tag: '같은 모양끼리', color: '#3FAE5A', say: '같은 모양끼리 바구니에 모아요. 물건을 끌거나, 누르고 바구니를 눌러요.' });
+        var bks = G.el('div', 's3-baskets'), bkEls = [];
+        p.ks.forEach(function (k) { var b = G.el('div', 's3-bk', p.label === 'model' ? mod(k, '9vmin') : '<b style="font-size:3.6vmin;color:#5A4A30;padding:2vmin 0">' + NM[k] + '</b>'); b.__k = k; b.appendChild(G.el('div', 'in')); bks.appendChild(b); bkEls.push(b); });
+        f.main.appendChild(bks);
+        var tray = G.el('div', 's3-items'), left = p.items.length;
+        p.items.forEach(function (it) {
+          var b = G.el('button', 's3-it', it.e); b.setAttribute('aria-label', it.n);
+          var dispose = App.drag(b, {
+            targets: function () { return bkEls; },
+            onDrop: function (t) {
+              if (t.__k === it.k) { dispose(); b.remove(); t.querySelector('.in').appendChild(G.el('span', 'g3-e', it.e)); ctx.sfx('snap'); ctx.speak(G.eun(it.n) + ' ' + NM[it.k]); left--; if (!left) G.later(ctx, function () { ctx.correct({ say: '같은 모양끼리 모두 모았어요!' }); }, 400); return 'accept'; }
+              ctx.wrong({ rerender: false, say: G.eun(it.n) + ' ' + NM[it.k] + '(이)에요.' }); return 'reject';
+            }
+          });
+          ctx.onCleanup(dispose);
+          tray.appendChild(b);
+        });
+        f.ch.appendChild(tray);
+      }
+    });
+  }
+
+  /* =========== 모양으로 만들기 =========== */
+  // 슬롯: [모양, x, y, w, h, 색] (%)
+  var DESIGNS = {
+    snowman: { n: '눈사람', s: [['ball', 35, 46, 30, 42, '#F4F8FF'], ['ball', 39, 18, 22, 31, '#F4F8FF'], ['cyl', 42, 2, 16, 18, '#2B2F3A']] },
+    cake: { n: '케이크', s: [['cyl', 22, 60, 56, 34, '#F7C6D9'], ['cyl', 30, 32, 40, 30, '#FFF1B5'], ['cyl', 38, 8, 24, 26, '#F7C6D9']] },
+    tower: { n: '상자 탑', s: [['box', 30, 62, 40, 34, '#F39A3B'], ['box', 34, 32, 32, 32, '#4FA3E0'], ['box', 38, 6, 24, 28, '#3FAE5A']] },
+    robot: { n: '로봇', s: [['box', 34, 34, 32, 36, '#9BB0C1'], ['box', 38, 6, 24, 28, '#C9D6DF'], ['cyl', 18, 36, 14, 26, '#7D8794'], ['cyl', 68, 36, 14, 26, '#7D8794'], ['cyl', 37, 70, 12, 26, '#7D8794'], ['cyl', 51, 70, 12, 26, '#7D8794'], ['ball', 18, 62, 13, 17, '#F5C518'], ['ball', 69, 62, 13, 17, '#F5C518']] },
+    fish: { n: '바닷속 물고기', s: [['ball', 30, 30, 34, 44, '#F39A3B'], ['box', 62, 36, 18, 32, '#E8604C'], ['ball', 8, 10, 10, 14, '#BFE6FF'], ['ball', 14, 28, 8, 11, '#BFE6FF'], ['cyl', 80, 60, 12, 36, '#3FAE5A']] },
+    car: { n: '자동차', s: [['box', 14, 40, 72, 34, '#E8604C'], ['box', 30, 14, 36, 30, '#F4D35E'], ['cyl', 18, 68, 20, 28, '#2B2F3A'], ['cyl', 62, 68, 20, 28, '#2B2F3A']] },
+    train: { n: '기차', s: [['box', 6, 34, 30, 40, '#4FA3E0'], ['cyl', 10, 8, 12, 28, '#2B2F3A'], ['box', 38, 40, 26, 34, '#F39A3B'], ['box', 66, 40, 26, 34, '#3FAE5A'], ['cyl', 10, 72, 12, 24, '#2B2F3A'], ['cyl', 42, 72, 12, 24, '#2B2F3A'], ['cyl', 74, 72, 12, 24, '#2B2F3A']] },
+    ship: { n: '배', s: [['box', 10, 56, 80, 30, '#4FA3E0'], ['box', 30, 30, 34, 28, '#FFFFFF'], ['cyl', 66, 14, 12, 42, '#E8604C'], ['ball', 20, 6, 10, 14, '#FFE27A']] },
+    house: { n: '집', s: [['box', 20, 40, 60, 56, '#F4D35E'], ['box', 30, 8, 40, 34, '#E8604C'], ['cyl', 64, 2, 10, 24, '#9A6A3A']] },
+    apart: { n: '아파트', s: [['box', 10, 60, 30, 36, '#C9D6DF'], ['box', 10, 26, 30, 36, '#9BB0C1'], ['box', 10, 0, 30, 28, '#C9D6DF'], ['box', 50, 50, 40, 46, '#F39A3B'], ['cyl', 58, 16, 24, 36, '#3FAE5A'], ['ball', 62, 0, 16, 18, '#E8604C']] },
+    castle: { n: '성', s: [['box', 26, 46, 48, 50, '#C9B48C'], ['cyl', 6, 30, 18, 66, '#B79B6A'], ['cyl', 76, 30, 18, 66, '#B79B6A'], ['ball', 7, 12, 16, 21, '#E8604C'], ['ball', 77, 12, 16, 21, '#E8604C'], ['box', 40, 18, 20, 30, '#B79B6A']] },
+    town: { n: '우리 마을', s: [['box', 4, 50, 24, 46, '#F4D35E'], ['box', 6, 26, 20, 26, '#E8604C'], ['box', 32, 30, 26, 66, '#9BB0C1'], ['cyl', 64, 66, 6, 30, '#9A6A3A'], ['ball', 58, 40, 18, 28, '#3FAE5A'], ['cyl', 80, 46, 14, 50, '#F39A3B'], ['ball', 80, 26, 14, 20, '#4FA3E0']] }
+  };
+  function shapeSvgFill(k, col) {
+    if (k === 'box') return '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="3" y="12" width="84" height="85" rx="3" fill="' + col + '" stroke="#3A2E1F" stroke-width="3"/><path d="M3 12L14 3H97L87 12Z" fill="' + col + '" stroke="#3A2E1F" stroke-width="3" stroke-linejoin="round"/><path d="M87 12L97 3V88L87 97Z" fill="' + col + '" stroke="#3A2E1F" stroke-width="3" stroke-linejoin="round" opacity=".85"/></svg>';
+    if (k === 'ball') return '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="50" cy="50" rx="46" ry="46" fill="' + col + '" stroke="#3A2E1F" stroke-width="3"/><ellipse cx="34" cy="32" rx="12" ry="9" fill="#fff" opacity=".55"/></svg>';
+    return '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M4 14V86A46 11 0 0 0 96 86V14" fill="' + col + '" stroke="#3A2E1F" stroke-width="3"/><ellipse cx="50" cy="14" rx="46" ry="11" fill="' + col + '" stroke="#3A2E1F" stroke-width="3"/><ellipse cx="50" cy="14" rx="46" ry="11" fill="#fff" opacity=".35"/></svg>';
+  }
+  function buildApp(id, list, title, lesson, color) {
+    G.reg({
+      id: id, group: 'g3shape', title: title, color: color || '#4FA3E0',
+      thumb: function () { var d = DESIGNS[list[0]]; return G.thumb('<rect x="40" y="6" width="120" height="118" rx="10" fill="#E8F4FB"/>' + d.s.map(function (x) { return '<svg x="' + (40 + x[1] * 1.2) + '" y="' + (6 + x[2] * 1.18) + '" width="' + (x[3] * 1.2) + '" height="' + (x[4] * 1.18) + '">' + shapeSvgFill(x[0], x[5]).replace('<svg ', '<svg width="100%" height="100%" ') + '</svg>'; }).join('')); },
+      settings: [{ key: 'guide', label: '빈자리 표시', options: [{ value: 'ghost', label: '흐린 그림' }, { value: 'ask', label: '빈칸만(?)' }], default: 'ghost' },
+        { key: 'card', label: '완성 그림 카드', options: [{ value: 'on', label: '보기' }, { value: 'off', label: '안 보기' }], default: 'on' },
+        { key: 'cnt', label: '다 만든 뒤', options: [{ value: 'off', label: '끝' }, { value: 'on', label: '몇 개 썼는지 세기' }], default: 'off' }],
+      quickKeys: ['guide', 'card', 'cnt'],
+      levels: G.lv([['쉬움', '흐린 그림 위에', lesson + ' · 같은 모양을 놓아요', { guide: 'ghost', card: 'on', cnt: 'off' }], ['보통', '빈칸 보고 만들기', '완성 그림 카드를 보며', { guide: 'ask', card: 'on', cnt: 'off' }], ['도전', '만들고 세어 보기', '카드 없이 만들고, 쓴 모양 개수 세기', { guide: 'ask', card: 'off', cnt: 'on' }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) out.push({ d: list[i % list.length], guide: s.guide, card: s.card === 'on', cnt: s.cnt === 'on', ask: G.pick(KINDS) }); return out; },
+      promptText: function (p) { return '모양을 골라 ' + DESIGNS[p.d].n + '(을)를 만들어요.'; },
+      render: function (stage, p, ctx) {
+        var D = DESIGNS[p.d];
+        var f = G.frame(stage, ctx, { prompt: '모양으로 <b>' + D.n + '</b>(을)를 만들어요', tag: '만들기와 꾸미기', color: color || '#4FA3E0', say: '모양을 골라 ' + D.n + '(을)를 만들어요. 모양을 누르고 빈자리를 눌러요.' });
+        var wr = G.el('div', 'n3-wr'); wr.style.alignItems = 'center';
+        if (p.card) { var cd = G.el('div', 'g3-board'); cd.style.cssText += ';width:22vmin;aspect-ratio:10/7;position:relative;padding:0'; D.s.forEach(function (x) { var e = G.el('div', 's3-sl', shapeSvgFill(x[0], x[5])); e.style.cssText = 'left:' + x[1] + '%;top:' + x[2] + '%;width:' + x[3] + '%;height:' + x[4] + '%'; cd.appendChild(e); }); wr.appendChild(cd); }
+        var bd = G.el('div', 's3-bd'); var slots = [], left = D.s.length, sel = null;
+        D.s.forEach(function (x) {
+          var e = G.el('div', 's3-sl empty' + (p.guide === 'ask' ? ' ask' : ''), p.guide === 'ghost' || (ctx.tries || 0) >= 2 ? '<div class="gh">' + shapeSvgFill(x[0], x[5]) + '</div>' : '');
+          e.style.cssText = 'left:' + x[1] + '%;top:' + x[2] + '%;width:' + x[3] + '%;height:' + x[4] + '%';
+          e.__x = x; bd.appendChild(e); slots.push(e);
+        });
+        wr.appendChild(bd); f.main.appendChild(wr);
+        var pal = G.el('div', 's3-pal');
+        function place(slot, k) {
+          if (!slot.classList.contains('empty')) return 'ignore';
+          if (slot.__x[0] !== k) { ctx.wrong({ rerender: false, say: '그 자리는 ' + NM[slot.__x[0]] + '(이)가 어울려요.' }); return 'reject'; }
+          slot.classList.remove('empty', 'ask'); slot.innerHTML = shapeSvgFill(k, slot.__x[5]); ctx.sfx('snap'); left--;
+          if (!left) G.later(ctx, function () { if (p.cnt) askCount(); else ctx.correct({ say: D.n + '(을)를 다 만들었어요!' }); }, 500);
+          return 'accept';
+        }
+        KINDS.forEach(function (k) {
+          var b = G.el('button', 'g3-pc', G.shape3d(k, '10vmin', COL[k]) + NM[k]);
+          var dispose = App.drag(b, { targets: function () { return slots.filter(function (s) { return s.classList.contains('empty'); }); }, onDrop: function (t) { return place(t, k) === 'accept' ? 'ignore' : 'reject'; } });
+          ctx.onCleanup(dispose); pal.appendChild(b);
+        });
+        f.ch.appendChild(pal);
+        function askCount() {
+          var n = D.s.filter(function (x) { return x[0] === p.ask; }).length;
+          f.q.innerHTML = G.fix('<span><b>' + NM[p.ask] + '</b>(을)를 몇 개 썼나요?</span>'); ctx.speak(NM[p.ask] + '(을)를 몇 개 썼나요?');
+          f.ch.innerHTML = '';
+          G.choices(f.ch, G.numOptions(n, 0, Math.max(4, n + 2), 4).map(function (v) { return { html: '<span class="g3-num" style="font-size:10vmin">' + v + '</span>', value: v }; }), n, ctx, { goodSay: NM[p.ask] + '(을)를 ' + G.NATIVE[n] + ' 개 썼어요.' });
+        }
+      }
+    });
+  }
+
+  /* =========== 모양 징검다리 놀이 =========== */
+  G.reg({
+    id: 'g3-shape-stones', group: 'g3shape', title: '모양 징검다리 놀이 (모양(1) 12차시 놀이)', color: '#4FA3E0',
+    thumb: function () { return G.thumb('<rect x="0" y="0" width="200" height="130" fill="#BFE6FF"/>' + [0, 1, 2, 3].map(function (i) { return '<circle cx="' + (30 + i * 46) + '" cy="' + (i % 2 ? 40 : 90) + '" r="18" fill="#C9D6DF" stroke="#8FA3B0" stroke-width="3"/>' + G.tEmo(['⚽', '🍊', '🏀', '🌍'][i], 30 + i * 46, i % 2 ? 40 : 90, 18); }).join('') + G.tEmo('🐸', 30, 60, 20)); },
+    settings: [{ key: 'look', label: '돌 그림', options: [{ value: 'model', label: '모양 그림' }, { value: 'obj', label: '생활 물건' }], default: 'obj' },
+      { key: 'chg', label: '찾을 모양', options: [{ value: 'same', label: '끝까지 같게' }, { value: 'change', label: '걸음마다 바뀜' }], default: 'same' },
+      { key: 'steps', label: '걸음 수', type: 'stepper', min: 3, max: 8, step: 1, default: 5, unit: '걸음' }],
+    quickKeys: ['look', 'chg', 'steps'],
+    levels: G.lv([['쉬움', '모양 그림 돌', '같은 모양 그림을 밟아요 · 3걸음', { look: 'model', chg: 'same', steps: 3 }], ['보통', '물건 돌', '같은 모양 물건을 밟아요 · 5걸음', { look: 'obj', chg: 'same', steps: 5 }], ['도전', '모양이 바뀌어요', '걸음마다 다른 모양 · 6걸음', { look: 'obj', chg: 'change', steps: 6 }]]),
+    makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var k0 = KINDS[i % 3], st = []; for (var j = 0; j < s.steps; j++) { var k = s.chg === 'change' ? G.pick(KINDS) : k0; var other = G.pick(KINDS.filter(function (x) { return x !== k; })); st.push({ k: k, a: objOf(k), b: objOf(other), up: Math.random() < .5 }); } out.push({ st: st, look: s.look }); } return out; },
+    promptText: function (p) { return '개구리가 ' + NM[p.st[0].k] + ' 돌만 밟고 건너요.'; },
+    render: function (stage, p, ctx) {
+      var f = G.frame(stage, ctx, { prompt: '<span id="s3q"></span>', tag: '징검다리', color: '#4FA3E0', say: false });
+      f.ch.remove();
+      var water = G.el('div', 's3-water'), row = G.el('div', 's3-stones'); water.appendChild(row); f.main.appendChild(water);
+      var frog = G.el('div', 'g3-e', '🐸'); frog.style.fontSize = '9vmin'; row.appendChild(frog);
+      var i = 0, cols = [];
+      p.st.forEach(function (s, j) {
+        var c = G.el('div', 's3-col');
+        var A = G.el('button', 's3-st', p.look === 'model' ? G.shape3d(s.k, '', COL[s.k]) : s.a.e), B = G.el('button', 's3-st', p.look === 'model' ? G.shape3d(s.b.k, '', COL[s.b.k]) : s.b.e);
+        A.__ok = true; B.__ok = false; A.__k = s.k; B.__k = s.b.k;
+        (s.up ? [A, B] : [B, A]).forEach(function (x) { c.appendChild(x); x.addEventListener('click', function () { tap(j, x, c); }); });
+        row.appendChild(c); cols.push(c);
+      });
+      row.appendChild(G.el('div', 'g3-e', '<span style="font-size:9vmin">🏝️</span>'));
+      function ask() { var k = p.st[i].k; f.q.innerHTML = G.fix('<span class="g3-tag">징검다리</span><span><b>' + NM[k] + '</b> 돌을 밟아요</span>'); ctx.speak(NM[k] + ' 돌을 밟아요.'); cols.forEach(function (c, j) { c.style.opacity = j < i ? .35 : j === i ? 1 : .6; }); }
+      function tap(j, x, c) {
+        if (App._busy || j !== i) return;
+        if (x.__ok) { x.classList.add('on'); x.appendChild(frog); frog.style.position = 'absolute'; frog.style.fontSize = '6vmin'; ctx.sfx('pop'); i++; if (i >= p.st.length) G.later(ctx, function () { ctx.correct({ say: '모양 징검다리를 다 건넜어요!' }); }, 400); else ask(); }
+        else { ctx.wrong({ rerender: false, say: '그 돌은 ' + NM[x.__k] + '(이)에요.' }); G.later(ctx, function () { if ((ctx.tries || 0) >= 2) Array.prototype.forEach.call(c.children, function (y) { if (y.__ok) y.classList.add('g3-hint'); }); }, 1700); }
+      }
+      ask();
+    }
+  });
+
+  /* =========== 상자 볼링 놀이 =========== */
+  G.reg({
+    id: 'g3-shape-bowling', group: 'g3shape', title: '상자 볼링 놀이 (모양(2) 10차시 놀이)', color: '#E8604C',
+    thumb: function () { return G.thumb('<rect x="10" y="110" width="180" height="6" fill="#C9B48C"/>' + [0, 1, 2].map(function (i) { return '<g transform="translate(' + (120 + i * 22) + ' 64)">' + G.shape3d('box', '', COL.box).replace(/style="[^"]*"/, 'width="30" height="44"') + '</g>'; }).join('') + '<g transform="translate(14 60)">' + G.shape3d('ball', '', COL.ball).replace(/style="[^"]*"/, 'width="50" height="50"') + '</g><path d="M70 90h36" stroke="#E8604C" stroke-width="4" stroke-dasharray="6 5"/>'); },
+    settings: [{ key: 'n', label: '보기 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '개' }],
+    quickKeys: ['n'],
+    levels: G.lv([['쉬움', '둘 중에서', '공과 상자', { n: 2 }], ['보통', '셋 중에서', '공·상자·둥근 기둥', { n: 3 }], ['도전', '넷 중에서', '물건이 많아요', { n: 4 }]]),
+    makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var its = [objOf('ball')]; var rest = s.n === 2 ? ['box'] : s.n === 3 ? ['box', 'cyl'] : ['box', 'cyl', 'box']; rest.forEach(function (k) { its.push(objOf(k)); }); out.push({ its: G.shuffle(its) }); } return out; },
+    promptText: function () { return '상자 핀을 쓰러뜨리려면 어떤 것을 굴려야 할까요? 어느 쪽으로든 잘 굴러가는 것을 골라요.'; },
+    render: function (stage, p, ctx) {
+      var f = G.frame(stage, ctx, { prompt: '상자 핀을 쓰러뜨릴 <b>잘 굴러가는 것</b>(을)를 골라요', tag: '상자 볼링', color: '#E8604C', say: '상자 핀을 쓰러뜨리려면 어떤 것을 굴려야 할까요? 잘 굴러가는 것을 골라요.' });
+      var lane = G.el('div', 'g3-board'); lane.style.cssText += ';width:80vw;justify-content:flex-end;gap:1vmin;background:linear-gradient(#FFF6E3,#F6E3BE)';
+      var pins = G.el('div', ''); pins.style.display = 'flex'; pins.style.gap = '1vmin';
+      for (var i = 0; i < 3; i++) pins.appendChild(G.el('div', '', G.shape3d('box', '10vmin', COL.box)));
+      lane.appendChild(pins); f.main.appendChild(lane);
+      G.choices(f.ch, p.its.map(function (o) { return { html: '<span class="g3-e" style="font-size:12vmin">' + o.e + '</span>', label: o.n, value: o.k }; }), 'ball', ctx, {
+        delay: 1400, goodSay: '공 모양은 잘 굴러가요. 핀이 쓰러졌어요!', badSay: '평평한 부분이 있으면 잘 굴러가지 않아요.',
+        onGood: function (it, b) { b.firstElementChild.classList.add('s3-roll'); G.later(ctx, function () { Array.prototype.forEach.call(pins.children, function (x) { x.classList.add('s3-wob'); }); ctx.sfx('good'); }, 700); }
+      }).forEach(function (b) { b.style.overflow = 'visible'; });
+    }
+  });
+
+  /* ---------- 등록 ---------- */
+  nameApp('g3-name-box', 'box', '상자 모양을 알아볼까요 (모양(1) 2차시)', '2차시');
+  findApp('g3-find-box', 'box', '상자 모양 물건 찾기 (모양(1) 3차시)', '3차시');
+  nameApp('g3-name-ball', 'ball', '공 모양을 알아볼까요 (모양(1) 4차시)', '4차시');
+  findApp('g3-find-ball', 'ball', '공 모양 물건 찾기 (모양(1) 5차시)', '5차시');
+  nameApp('g3-name-cyl', 'cyl', '둥근 기둥 모양을 알아볼까요 (모양(1) 6차시)', '6차시');
+  findApp('g3-find-cyl', 'cyl', '둥근 기둥 모양 물건 찾기 (모양(1) 7차시)', '7차시');
+  featApp('g3-feat-touch', 'touch', '만져 보고 모양 알기 (모양(1) 8차시)', '8차시');
+  featApp('g3-feat-stack', 'stack', '쌓아 보기: 잘 쌓이는 모양 (모양(1) 9차시)', '9차시');
+  featApp('g3-feat-roll', 'roll', '굴려 보기: 잘 구르는 모양 (모양(1) 10차시)', '10차시');
+  findApp('g3-find-mix', null, '여러 가지 모양 확인하기 (모양(1) 11차시)', '11차시');
+  sortApp('g3-sort-class', 'class', '교실에서 같은 모양끼리 모으기 (모양(2) 2차시)', '2차시');
+  sortApp('g3-sort-shop', 'shop', '가게에서 같은 모양끼리 모으기 (모양(2) 3차시)', '3차시');
+  sortApp('g3-sort-recycle', 'recycle', '재활용품을 같은 모양끼리 (모양(2) 9차시)', '9차시');
+  buildApp('g3-build-same', ['snowman', 'cake', 'tower'], '같은 모양으로 만들기 (모양(2) 4차시)', '4차시', '#3FAE5A');
+  buildApp('g3-build-mix', ['robot', 'fish', 'castle'], '여러 가지 모양으로 만들기 (모양(2) 5차시)', '5차시', '#9B59B6');
+  buildApp('g3-build-ride', ['car', 'train', 'ship'], '모양으로 탈것 만들기 (모양(2) 6차시)', '6차시', '#E8604C');
+  buildApp('g3-build-house', ['house', 'apart', 'castle'], '모양으로 건물 만들기 (모양(2) 7차시)', '7차시', '#F39A3B');
+  buildApp('g3-build-town', ['town', 'house', 'car'], '모양으로 마을 만들기 (모양(2) 8차시)', '8차시', '#4FA3E0');
+  G.order(['g3-name-box','g3-find-box','g3-name-ball','g3-find-ball','g3-name-cyl','g3-find-cyl','g3-feat-touch','g3-feat-stack','g3-feat-roll','g3-find-mix','g3-shape-stones','g3-sort-class','g3-sort-shop','g3-build-same','g3-build-mix','g3-build-ride','g3-build-house','g3-build-town','g3-sort-recycle','g3-shape-bowling']);
+})();
+</script>
+<script>
+/* 수학③ 5단원 나의 하루(1) */
+(function () {
+  'use strict';
+  if (!window.App || !window.G3) return;
+  var G = window.G3;
+  var CSS = [
+    '.d3-act{display:flex;flex-direction:column;align-items:center;gap:1vmin;background:#fff;border:.5vmin solid #E9D9BB;border-radius:2.6vmin;padding:2vmin 4vmin;box-shadow:0 .8vmin 0 #F0DDBB}',
+    '.d3-act .g3-e{font-size:min(20vmin,24vw)}',
+    '.d3-act b{font-size:clamp(20px,4.4vmin,44px);color:#3A2E1F}',
+    '.d3-row{display:flex;gap:2vmin;justify-content:center;align-items:stretch;flex-wrap:wrap;width:100%}',
+    '.d3-slot{flex:0 1 26vmin;min-height:28vmin;border:.5vmin dashed #C9B48C;border-radius:2.4vmin;background:#FFFBF2;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:1vmin;gap:.6vmin}',
+    '.d3-slot.next{border-color:#E8604C;box-shadow:0 0 0 .6vmin rgba(232,96,76,.2)}',
+    '.d3-slot .tl{font-size:clamp(16px,3vmin,28px);font-weight:900;color:#5A4A30;display:flex;align-items:center;gap:1vmin}',
+    '.d3-card{border:none;background:#fff;border-radius:2.2vmin;box-shadow:0 .7vmin 0 #E3CFA9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4vmin;padding:1vmin 1.6vmin;min-width:18vmin;min-height:18vmin;font-family:inherit;position:relative}',
+    '.d3-card .g3-e{font-size:min(10vmin,11vw)}',
+    '.d3-card b{font-size:clamp(13px,2.4vmin,22px);color:#3A2E1F;font-weight:900}',
+    '.d3-card .tm{position:absolute;top:.4vmin;right:.4vmin}',
+    '.d3-card.placed{box-shadow:none;background:#F0FAF2;min-height:auto;pointer-events:none}'
+  ].join('\n');
+  (function () { if (document.getElementById('d3-style')) return; var s = document.createElement('style'); s.id = 'd3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  var T = G.TIME_NAME, TI = G.timeIcon;
+  var SCHOOL = {
+    am: [['⏰', '일어나기'], ['🪥', '이 닦고 세수하기'], ['🍚', '아침밥 먹기'], ['🚌', '학교 가기'], ['👋', '친구와 아침 인사']],
+    noon: [['🍱', '점심 급식 먹기'], ['⚽', '점심시간에 놀기'], ['🍽️', '급식실 가기']],
+    pm: [['🍲', '저녁밥 먹기'], ['🛁', '목욕하기'], ['😴', '잠자기'], ['🌙', '달 보기'], ['📺', '가족과 텔레비전 보기']]
+  };
+  var TRIP = {
+    am: [['🎒', '가방 챙기기'], ['🚌', '버스 타고 출발하기'], ['🌅', '해 뜰 때 모이기']],
+    noon: [['🍱', '도시락 먹기'], ['🦁', '동물원 구경하기'], ['🎡', '놀이기구 타기']],
+    pm: [['🏠', '집에 돌아오기'], ['🍲', '저녁밥 먹기'], ['😴', '잠자기'], ['📸', '사진 보며 이야기하기']]
+  };
+  var ORDER_SETS = [
+    [['⏰', '일어나기', 'am'], ['🍱', '점심 먹기', 'noon'], ['😴', '잠자기', 'pm']],
+    [['🍚', '아침밥', 'am'], ['🍱', '점심밥', 'noon'], ['🍲', '저녁밥', 'pm']],
+    [['🚌', '학교 가기', 'am'], ['⚽', '점심시간 놀이', 'noon'], ['🛁', '목욕하기', 'pm']],
+    [['🎒', '가방 챙기기', 'am'], ['🍱', '도시락 먹기', 'noon'], ['🏠', '집에 돌아오기', 'pm']],
+    [['🪥', '세수하기', 'am'], ['🎡', '놀이기구 타기', 'noon'], ['🌙', '달 보기', 'pm']]
+  ];
+  var LONG = [['⏰', '일어나기'], ['🍚', '아침밥 먹기'], ['🚌', '학교 가기'], ['🍱', '점심 먹기'], ['🏠', '집에 오기'], ['🍲', '저녁밥 먹기'], ['😴', '잠자기']];
+  var FIRST = [[['🧦', '양말 신기'], ['👟', '신발 신기']], [['🧼', '손 씻기'], ['🍚', '밥 먹기']], [['⏰', '일어나기'], ['🪥', '세수하기']], [['🍚', '밥 먹기'], ['🪥', '이 닦기']], [['🚌', '버스 타기'], ['🏫', '학교 도착']], [['🛁', '목욕하기'], ['😴', '잠자기']], [['👕', '옷 입기'], ['🎒', '가방 메기']], [['🌱', '씨앗 심기'], ['🌷', '꽃 피기']]];
+  function card(e, n, t, showT) { return '<span class="g3-e">' + e + '</span><b>' + n + '</b>' + (showT ? '<span class="tm">' + TI(t, '6vmin') + '</span>' : ''); }
+  function thDay() { return G.thumb('<g transform="translate(8 10)">' + TI('am', '').replace(/style="[^"]*"/, 'width="56" height="40"') + '</g><g transform="translate(72 10)">' + TI('noon', '').replace(/style="[^"]*"/, 'width="56" height="40"') + '</g><g transform="translate(136 10)">' + TI('pm', '').replace(/style="[^"]*"/, 'width="56" height="40"') + '</g>' + G.tEmo('🍚', 36, 88, 30) + G.tEmo('🍱', 100, 88, 30) + G.tEmo('😴', 164, 88, 30)); }
+
+  /* ---- 아침·점심·저녁 나누기 ---- */
+  function timeApp(id, src, title, lesson) {
+    G.reg({
+      id: id, group: 'g3day', title: title, color: '#F5C518', thumb: thDay,
+      settings: [{ key: 'times', label: '고를 시간', options: [{ value: 2, label: '아침·저녁' }, { value: 3, label: '아침·점심·저녁' }], default: 3 },
+        { key: 'icon', label: '해 그림', options: [{ value: 'on', label: '함께' }, { value: 'off', label: '글자만' }], default: 'on' }],
+      quickKeys: ['times', 'icon'],
+      levels: G.lv([['쉬움', '아침과 저녁', lesson + ' · 둘 중에서', { times: 2, icon: 'on' }], ['보통', '아침·점심·저녁', '해 그림과 함께', { times: 3, icon: 'on' }], ['도전', '글자만 보고', '아침·점심·저녁', { times: 3, icon: 'off' }]]),
+      makeRound: function (s, count) { var ts = s.times === 2 ? ['am', 'pm'] : ['am', 'noon', 'pm'], out = [], used = {}; for (var i = 0; i < count; i++) { var t = ts[i % ts.length], a; var tr = 0; do { a = G.pick(src[t]); tr++; } while (used[a[1]] && tr < 10); used[a[1]] = 1; out.push({ t: t, a: a, ts: ts, icon: s.icon === 'on' }); } return G.shuffle(out); },
+      promptText: function (p) { return p.a[1] + '. 언제 하는 일일까요?'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<b>언제</b> 하는 일일까요?', tag: '아침·점심·저녁', color: '#F5C518', say: G.eun(p.a[1]) + ' 언제 하는 일일까요?' });
+        f.main.appendChild(G.el('div', 'd3-act', '<span class="g3-e">' + p.a[0] + '</span><b>' + p.a[1] + '</b>'));
+        G.choices(f.ch, p.ts.map(function (t) { return { html: p.icon ? TI(t, '16vmin') : '<span style="font-size:6vmin">' + T[t] + '</span>', label: p.icon ? T[t] : '', value: t, aria: T[t] }; }), p.t, ctx, { goodSay: G.eun(p.a[1]) + ' ' + T[p.t] + '에 해요.', badSay: '해가 어디에 있을 때 하는 일인지 생각해 봐요.' });
+      }
+    });
+  }
+
+  /* ---- 시간 순서대로 놓기 ---- */
+  function orderApp(id, title, lesson, frame) {
+    G.reg({
+      id: id, group: 'g3day', title: title, color: '#F39A3B', thumb: function () { return G.thumb('<g transform="translate(8 14)">' + TI('am', '').replace(/style="[^"]*"/, 'width="56" height="40"') + '</g>' + G.tTxt('→', 80, 34, 24) + '<g transform="translate(94 14)">' + TI('noon', '').replace(/style="[^"]*"/, 'width="40" height="28"') + '</g>' + G.tTxt('→', 148, 34, 24) + '<g transform="translate(160 18)">' + TI('pm', '').replace(/style="[^"]*"/, 'width="36" height="26"') + '</g>' + G.tEmo('⏰', 36, 92, 30) + G.tEmo('🍱', 100, 92, 30) + G.tEmo('😴', 164, 92, 30)); },
+      settings: [{ key: 'n', label: '카드 수', options: [{ value: 2, label: '2장 (먼저·나중)' }, { value: 3, label: '3장' }, { value: 5, label: '5장' }], default: 3 },
+        { key: 'icon', label: '카드의 해 그림', options: [{ value: 'on', label: '있음' }, { value: 'off', label: '없음' }], default: 'off' }],
+      quickKeys: ['n', 'icon'],
+      levels: G.lv([['쉬움', '두 장 · 해 그림', lesson + ' · 먼저와 나중', { n: 2, icon: 'on' }], ['보통', '세 장', '아침→점심→저녁', { n: 3, icon: 'off' }], ['도전', '다섯 장', '하루 일과를 차례대로', { n: 5, icon: 'off' }]]),
+      makeRound: function (s, count) {
+        var out = [];
+        for (var i = 0; i < count; i++) {
+          var cards;
+          if (s.n === 5) { var start = G.rint(0, LONG.length - 5); cards = LONG.slice(start, start + 5).map(function (x, k) { return [x[0], x[1], k < 2 ? 'am' : k < 4 ? 'noon' : 'pm']; }); }
+          else { var set = ORDER_SETS[i % ORDER_SETS.length]; cards = s.n === 2 ? [set[0], set[2]] : set; }
+          out.push({ cards: cards, icon: s.icon === 'on', n: s.n });
+        }
+        return out;
+      },
+      promptText: function () { return '시간 순서대로 카드를 놓아요. 먼저 한 일부터 눌러요.'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: (frame ? '나의 하루 액자: ' : '') + '<b>시간 순서대로</b> 놓아요', tag: frame ? '액자 꾸미기' : '시간의 순서', color: '#F39A3B', say: '시간 순서대로 놓아요. 먼저 한 일부터 차례대로 눌러요.' });
+        var row = G.el('div', 'd3-row'), slots = [];
+        p.cards.forEach(function (c, i) {
+          var lab = p.n === 2 ? (i ? '나중' : '먼저') : p.n === 3 ? T[c[2]] : (i + 1) + '번째';
+          var sl = G.el('div', 'd3-slot', '<span class="tl">' + (p.n === 3 || p.icon ? TI(c[2], '7vmin') : '') + lab + '</span>');
+          if (frame) { sl.style.border = '1.2vmin solid #C98F5A'; sl.style.borderRadius = '1vmin'; sl.style.background = '#FFF8EA'; }
+          row.appendChild(sl); slots.push(sl);
+        });
+        f.main.appendChild(row);
+        var pos = 0;
+        function mark() { slots.forEach(function (s, i) { s.classList.toggle('next', i === pos); }); }
+        mark();
+        G.shuffle(p.cards).forEach(function (c) {
+          var b = G.el('button', 'd3-card', card(c[0], c[1], c[2], p.icon));
+          b.addEventListener('click', function () {
+            if (App._busy) return;
+            var want = p.cards[pos];
+            if (c === want) { b.classList.add('placed'); slots[pos].appendChild(b); ctx.sfx('snap'); ctx.speak(c[1]); pos++; mark(); if (pos === p.cards.length) G.later(ctx, function () { ctx.correct({ say: p.cards.map(function (x) { return x[1]; }).join(', ') + '. 순서대로 놓았어요!' }); }, 500); }
+            else { ctx.wrong({ rerender: false, say: '먼저 하는 일을 생각해 봐요.' }); G.later(ctx, function () { if ((ctx.tries || 0) >= 2) Array.prototype.forEach.call(f.ch.querySelectorAll('.d3-card'), function (x) { x.classList.toggle('g3-hint', x.textContent.indexOf(p.cards[pos][1]) >= 0); }); }, 1700); }
+          });
+          f.ch.appendChild(b);
+        });
+      }
+    });
+  }
+
+  /* ---- 먼저 한 일 찾기 ---- */
+  G.reg({
+    id: 'g3-day-first', group: 'g3day', title: '먼저 한 일, 나중에 한 일 (나의 하루 도움 활동)', color: '#3FAE5A',
+    thumb: function () { return G.thumb(G.tEmo('🧦', 60, 56, 44) + G.tTxt('→', 100, 56, 30) + G.tEmo('👟', 140, 56, 44) + G.tTxt('먼저', 60, 104, 18) + G.tTxt('나중', 140, 104, 18)); },
+    settings: [{ key: 'ask', label: '묻는 것', options: [{ value: 'first', label: '먼저 한 일' }, { value: 'later', label: '나중에 한 일' }, { value: 'mix', label: '섞어서' }], default: 'first' }],
+    quickKeys: ['ask'],
+    levels: G.lv([['쉬움', '먼저 한 일', '두 그림 중 먼저 한 일', { ask: 'first' }], ['보통', '나중에 한 일', '두 그림 중 나중에 한 일', { ask: 'later' }], ['도전', '섞어서', '먼저·나중 섞어서', { ask: 'mix' }]]),
+    makeRound: function (s, count) { return G.shuffle(FIRST).slice(0, count).map(function (x) { return { pr: x, ask: s.ask === 'mix' ? G.pick(['first', 'later']) : s.ask }; }); },
+    promptText: function (p) { return (p.ask === 'first' ? '먼저' : '나중에') + ' 하는 일을 골라요.'; },
+    render: function (stage, p, ctx) {
+      var w = p.ask === 'first' ? '먼저' : '나중에';
+      var f = G.frame(stage, ctx, { prompt: '<b>' + w + '</b> 하는 일을 골라요', tag: '먼저와 나중', color: '#3FAE5A' });
+      f.main.remove(); f.ch.style.flex = '1'; f.ch.style.alignContent = 'center';
+      var ans = p.ask === 'first' ? 0 : 1;
+      G.choices(f.ch, G.shuffle([0, 1]).map(function (i) { return { html: '<span class="g3-e" style="font-size:18vmin">' + p.pr[i][0] + '</span>', label: p.pr[i][1], value: i }; }), ans, ctx, { goodSay: p.pr[0][1] + ' 다음에 ' + p.pr[1][1] + '. ', badSay: '어떤 일을 먼저 해야 다음 일을 할 수 있을까요?' });
+    }
+  });
+
+  /* ---- 액자 꾸미기: 시간에 맞는 활동 고르기 ---- */
+  G.reg({
+    id: 'g3-day-frame', group: 'g3day', title: '나의 하루 액자 꾸미기 (나의 하루 6차시 놀이)', color: '#B05BD6',
+    thumb: function () { return G.thumb(['am', 'noon', 'pm'].map(function (t, i) { return '<rect x="' + (10 + i * 62) + '" y="18" width="56" height="84" rx="4" fill="#FFF8EA" stroke="#C98F5A" stroke-width="6"/>' + G.tEmo(['🍚', '🍱', '😴'][i], 38 + i * 62, 64, 28); }).join('')); },
+    settings: [{ key: 'opts', label: '보기 수', type: 'stepper', min: 2, max: 3, step: 1, default: 2, unit: '개' }, { key: 'icon', label: '해 그림', options: [{ value: 'on', label: '함께' }, { value: 'off', label: '글자만' }], default: 'on' }],
+    quickKeys: ['opts', 'icon'],
+    levels: G.lv([['쉬움', '둘 중 고르기', '해 그림과 함께', { opts: 2, icon: 'on' }], ['보통', '셋 중 고르기', '해 그림과 함께', { opts: 3, icon: 'on' }], ['도전', '셋 중 · 글자만', '아침·점심·저녁 글자만', { opts: 3, icon: 'off' }]]),
+    makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var src = i % 2 ? TRIP : SCHOOL; out.push({ frames: ['am', 'noon', 'pm'].map(function (t) { var good = G.pick(src[t]); var bad = ['am', 'noon', 'pm'].filter(function (x) { return x !== t; }).map(function (x) { return G.pick(src[x]).concat([x]); }); return { t: t, good: good, opts: G.shuffle([good.concat([t])].concat(G.shuffle(bad).slice(0, s.opts - 1))) }; }), icon: s.icon === 'on' }); } return out; },
+    promptText: function () { return '아침, 점심, 저녁 액자에 알맞은 그림을 골라 넣어요.'; },
+    render: function (stage, p, ctx) {
+      var f = G.frame(stage, ctx, { prompt: '<span id="d3q"></span>', tag: '액자 꾸미기', color: '#B05BD6', say: false });
+      var row = G.el('div', 'd3-row'), slots = [];
+      p.frames.forEach(function (fr) { var sl = G.el('div', 'd3-slot', '<span class="tl">' + (p.icon ? TI(fr.t, '7vmin') : '') + T[fr.t] + '</span>'); sl.style.border = '1.2vmin solid #C98F5A'; sl.style.borderRadius = '1vmin'; row.appendChild(sl); slots.push(sl); });
+      f.main.appendChild(row);
+      var k = 0;
+      function step() {
+        var fr = p.frames[k]; slots.forEach(function (s, i) { s.classList.toggle('next', i === k); });
+        f.q.innerHTML = G.fix('<span class="g3-tag">액자 꾸미기</span><span><b>' + T[fr.t] + '</b>에 하는 일을 골라요</span>'); ctx.speak(T[fr.t] + '에 하는 일을 골라요.');
+        f.ch.innerHTML = '';
+        fr.opts.forEach(function (o) {
+          var b = G.el('button', 'd3-card', card(o[0], o[1], o[2], false));
+          b.addEventListener('click', function () {
+            if (App._busy) return;
+            if (o[2] === fr.t) { b.classList.add('placed'); slots[k].appendChild(b); ctx.sfx('snap'); k++; if (k === 3) { slots.forEach(function (s) { s.classList.remove('next'); }); f.ch.innerHTML = ''; G.later(ctx, function () { ctx.correct({ say: '아침, 점심, 저녁 액자를 다 꾸몄어요!' }); }, 500); } else step(); }
+            else ctx.wrong({ rerender: false, say: G.eun(o[1]) + ' ' + T[o[2]] + '에 하는 일이에요.' });
+          });
+          f.ch.appendChild(b);
+        });
+      }
+      step();
+    }
+  });
+
+  /* ---- 확인 문제 (섞어서) ---- */
+  timeApp('g3-day-school', SCHOOL, '학교 가는 날 아침·점심·저녁 (나의 하루 2차시)', '2차시');
+  timeApp('g3-day-trip', TRIP, '체험 학습일 아침·점심·저녁 (나의 하루 3차시)', '3차시');
+  orderApp('g3-day-order', '시간의 순서대로 놓기 (나의 하루 4차시)', '4차시', false);
+  orderApp('g3-day-check', '하루 일과 순서 확인 (나의 하루 5차시)', '5차시', true);
+  G.order(['g3-day-school','g3-day-trip','g3-day-first','g3-day-order','g3-day-check','g3-day-frame']);
+})();
+</script>
+<script>
+/* 수학③ 6단원 덧셈과 뺄셈(1) */
+(function () {
+  'use strict';
+  if (!window.App || !window.G3) return;
+  var G = window.G3;
+  var N = G.NATIVE, S = G.SINO;
+  var CSS = [
+    '.c3-wr{display:flex;align-items:center;justify-content:center;gap:3vmin;flex-wrap:wrap;width:100%}',
+    '.c3-pl{background:#fff;border:.5vmin solid #E9D9BB;border-radius:50%/42%;min-width:26vmin;min-height:20vmin;padding:2vmin 3vmin;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1vmin;position:relative;box-shadow:inset 0 -1vmin 0 #F6ECD8;max-width:44vw}',
+    '.c3-pl.q::after{content:"?";font:900 12vmin system-ui;color:#E8604C}',
+    '.c3-st{width:min(7vmin,7vw);height:min(7vmin,7vw);border-radius:50%;background:radial-gradient(circle at 35% 30%,#777,#1d1d1d);box-shadow:0 .4vmin 0 rgba(0,0,0,.25);display:inline-block;position:relative;flex:none}',
+    '.c3-st.w{background:radial-gradient(circle at 35% 30%,#fff,#D9D9D9);border:.3vmin solid #AAA}',
+    '.c3-st.x::after,.c3-o.x::after{content:"";position:absolute;inset:-10%;background:linear-gradient(45deg,transparent 44%,#E8604C 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#E8604C 44% 56%,transparent 56%)}',
+    '.c3-o{position:relative;display:inline-flex;font-size:min(9vmin,9vw);line-height:1;cursor:pointer;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}',
+    '.c3-o.new{animation:c3in .7s ease both}',
+    '.c3-o.gone{animation:c3out .9s ease forwards}',
+    '@keyframes c3in{from{transform:translateX(30vw);opacity:0}}',
+    '@keyframes c3out{to{transform:translate(30vw,-10vh);opacity:0}}',
+    '.c3-op{font:900 clamp(40px,10vmin,110px) system-ui,sans-serif;color:#E8604C}',
+    '.c3-eq{display:flex;align-items:center;justify-content:center;gap:1.4vmin;font:900 clamp(40px,10vmin,100px) system-ui,sans-serif;color:#3A2E1F;flex-wrap:wrap}',
+    '.c3-box{min-width:12vmin;min-height:14vmin;border:.6vmin dashed #C9B48C;border-radius:2vmin;background:#FFFBF2;display:inline-flex;align-items:center;justify-content:center;padding:0 1vmin}',
+    '.c3-box.cur{border-color:#E8604C;box-shadow:0 0 0 .6vmin rgba(232,96,76,.2)}',
+    '.c3-box.ok{border-style:solid;border-color:#3BA55C;background:#F0FAF2}',
+    '.c3-nl{position:relative;width:min(92vw,120vmin);padding-top:12vmin}',
+    '.c3-nl .ln{position:absolute;left:3%;right:3%;top:calc(12vmin + 3.2vmin);height:.8vmin;background:#3A2E1F;border-radius:1vmin}',
+    '.c3-ticks{display:flex;justify-content:space-between;position:relative}',
+    '.c3-tk{border:none;background:#fff;border:.5vmin solid #3A2E1F;border-radius:50%;width:min(7vmin,8vw);height:min(7vmin,8vw);font:900 clamp(16px,3.4vmin,34px) system-ui,sans-serif;color:#3A2E1F;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;padding:0}',
+    '.c3-tk.st{background:#E6F6E9;border-color:#3BA55C}',
+    '.c3-tk.hop{background:#FFF4C2}',
+    '.c3-frog{position:absolute;top:0;font-size:min(8vmin,9vw);transition:left .45s cubic-bezier(.3,1.4,.6,1);transform:translateX(-50%)}',
+    '.c3-arc{position:absolute;top:4vmin;height:6vmin;border:.6vmin solid #E8604C;border-bottom:none;border-radius:50% 50% 0 0}',
+    '.c3-calc{background:#3A4656;border-radius:3vmin;padding:2vmin;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4vmin;width:min(56vmin,80vw);box-shadow:0 1.2vmin 0 #232B36}',
+    '.c3-scr{grid-column:1/-1;background:#C9E4C5;border-radius:1.4vmin;font:900 clamp(30px,8vmin,80px) ui-monospace,monospace;text-align:right;padding:.6vmin 2vmin;color:#1F2D1C;min-height:11vmin;overflow:hidden;white-space:nowrap}',
+    '.c3-k{border:none;border-radius:1.6vmin;background:#F2F2F2;font:900 clamp(22px,5.4vmin,52px) system-ui,sans-serif;color:#222;min-height:9vmin;box-shadow:0 .6vmin 0 #9AA3AE}',
+    '.c3-k:active{transform:translateY(.4vmin);box-shadow:0 .2vmin 0 #9AA3AE}',
+    '.c3-k.op{background:#F5C518}.c3-k.eq{background:#3BA55C;color:#fff}.c3-k.cl{background:#E8604C;color:#fff}',
+    '.c3-tm{width:min(80vw,100vmin);height:2.4vmin;background:#F0DDBB;border-radius:2vmin;overflow:hidden}',
+    '.c3-tm i{display:block;height:100%;background:#3BA55C;width:100%;transition:width linear}',
+    '.c3-story{font-size:clamp(20px,4.2vmin,40px);font-weight:900;color:#3A2E1F;background:#fff;border:.5vmin solid #E9D9BB;border-radius:2.4vmin;padding:1.6vmin 3vmin;text-align:center;line-height:1.4;max-width:92vw}',
+    '.c3-row{display:flex;gap:1vmin;align-items:center;min-height:9vmin;padding:.6vmin 1vmin;border-radius:1.4vmin;background:#FFFBF2}'
+  ].join('\n');
+  (function () { if (document.getElementById('c3-style')) return; var s = document.createElement('style'); s.id = 'c3-style'; s.textContent = CSS; document.head.appendChild(s); })();
+
+  var OBJ = [['🐟', '물고기', '마리'], ['🕯️', '초', '개'], ['🌸', '꽃', '송이'], ['🐞', '무당벌레', '마리'], ['🍓', '딸기', '개'], ['🚲', '자전거', '대'], ['🐶', '강아지', '마리'], ['🍬', '사탕', '개'], ['✏️', '연필', '자루'], ['🍎', '사과', '개'], ['🐥', '병아리', '마리'], ['🎈', '풍선', '개']];
+  function stones(n, cls) { var s = ''; for (var i = 0; i < n; i++) s += '<span class="c3-st ' + (cls || '') + '"></span>'; return s; }
+  function objs(ch, n, cls) { var s = ''; for (var i = 0; i < n; i++) s += '<span class="c3-o ' + (cls || '') + '">' + ch + '</span>'; return s; }
+  function numB(v, sz) { return '<span class="g3-num" style="font-size:' + (sz || '10vmin') + '">' + v + '</span>'; }
+  function maxOpt(d) { return { key: 'max', label: '가장 큰 수', options: [{ value: 3, label: '3까지' }, { value: 5, label: '5까지' }, { value: 9, label: '9까지' }], default: d || 5 }; }
+  var CH = { key: 'choices', label: '보기 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '개' };
+  var ZERO = { key: 'zero', label: '0 포함', options: [{ value: 'off', label: '안 함' }, { value: 'on', label: '함' }], default: 'off' };
+  function pairAdd(max, zero) { var lo = zero ? 0 : 1, s = G.rint(Math.max(2, lo * 2), max), a = G.rint(lo, s - lo); if (!zero && (a < 1 || s - a < 1)) { a = 1; } return [a, s - a]; }
+  function pairSub(max, zero) { var lo = zero ? 0 : 1, a = G.rint(Math.max(2, 1), max), b = G.rint(lo, zero ? a : a - 1); return [a, b]; }
+  function lv3(lesson, extra) { return G.lv([['쉬움', '3까지', lesson + ' · 보기 2개', Object.assign({ max: 3, choices: 2, zero: 'off' }, extra && extra[0])], ['보통', '5까지', '보기 3개', Object.assign({ max: 5, choices: 3, zero: 'off' }, extra && extra[1])], ['도전', '9까지 · 0 포함', '보기 4개', Object.assign({ max: 9, choices: 4, zero: 'on' }, extra && extra[2])]]); }
+  function thEq(a, op, b, c) { return G.thumb(G.tTxt(a, 30, 52, 40) + G.tTxt(op, 64, 52, 36, '#E8604C') + G.tTxt(b, 98, 52, 40) + G.tTxt('=', 130, 52, 36) + '<rect x="146" y="28" width="44" height="48" rx="8" fill="#E6F6E9" stroke="#3BA55C" stroke-width="3"/>' + G.tTxt(c, 168, 52, 36) + '<g>' + [0, 1, 2, 3].map(function (i) { return '<circle cx="' + (40 + i * 32) + '" cy="104" r="11" fill="' + (i < a ? '#2B2F3A' : '#fff') + '" stroke="#999" stroke-width="2"/>'; }).join('') + '</g>'); }
+
+  /* =========== 모으기·가르기 =========== */
+  function joinApp(id, kind, title, lesson) {
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: kind === 'join' ? '#3FAE5A' : '#F39A3B',
+      thumb: function () { return G.thumb('<ellipse cx="50" cy="40" rx="34" ry="22" fill="#fff" stroke="#E9D9BB" stroke-width="3"/><ellipse cx="150" cy="40" rx="34" ry="22" fill="#fff" stroke="#E9D9BB" stroke-width="3"/><ellipse cx="100" cy="100" rx="40" ry="24" fill="#fff" stroke="#E9D9BB" stroke-width="3"/><circle cx="42" cy="40" r="8"/><circle cx="60" cy="40" r="8"/><circle cx="150" cy="40" r="8"/>' + G.tTxt(kind === 'join' ? '?' : '3', 100, 100, 30, '#E8604C') + '<path d="M70 60L88 80M130 60L112 80" stroke="#C9B48C" stroke-width="4"/>'); },
+      settings: [maxOpt(5), CH, { key: 'look', label: '나타내기', options: [{ value: 'stone', label: '바둑돌' }, { value: 'obj', label: '물건 그림' }, { value: 'num', label: '숫자만' }], default: 'stone' }],
+      quickKeys: ['max', 'choices', 'look'],
+      levels: G.lv([['쉬움', '3까지 · 바둑돌', lesson + ' · 반 구체물', { max: 3, choices: 2, look: 'stone' }], ['보통', '5까지 · 바둑돌', '보기 3개', { max: 5, choices: 3, look: 'stone' }], ['보통', '5까지 · 물건 그림', '보기 3개', { max: 5, choices: 3, look: 'obj' }], ['도전', '9까지 · 숫자만', '보기 4개', { max: 9, choices: 4, look: 'num' }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var t = G.rint(2, s.max), a = G.rint(1, t - 1); out.push({ t: t, a: a, b: t - a, look: s.look, ch: s.choices, max: s.max, o: G.pick(OBJ) }); } return out; },
+      promptText: function (p) { return kind === 'join' ? N[p.a] + '(과)와 ' + N[p.b] + '(을)를 모으면 얼마일까요?' : N[p.t] + '(은)는 ' + N[p.a] + '(과)와 무엇으로 가를 수 있을까요?'; },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: kind === 'join' ? '두 접시를 <b>모으면</b> 얼마일까요?' : '<b>' + p.t + '</b>(을)를 둘로 <b>가르기</b>', tag: kind === 'join' ? '모으기' : '가르기', color: kind === 'join' ? '#3FAE5A' : '#F39A3B', say: kind === 'join' ? p.a + '(과)와 ' + p.b + '(을)를 모으면 얼마일까요?' : p.t + '(은)는 ' + p.a + '(과)와 몇으로 가를 수 있을까요?' });
+        function show(n) { return p.look === 'stone' ? stones(n) : p.look === 'obj' ? objs(p.o[0], n) : numB(n, '12vmin'); }
+        var top = G.el('div', 'c3-wr'), bot = G.el('div', 'c3-wr');
+        var A = G.el('div', 'c3-pl', show(p.a)), B = G.el('div', 'c3-pl' + (kind === 'split' ? ' q' : ''), kind === 'split' ? '' : show(p.b)), T = G.el('div', 'c3-pl' + (kind === 'join' ? ' q' : ''), kind === 'join' ? '' : show(p.t));
+        if (kind === 'join') { top.appendChild(A); top.appendChild(B); bot.appendChild(T); } else { top.appendChild(T); bot.appendChild(A); bot.appendChild(B); }
+        f.main.appendChild(top); f.main.appendChild(G.el('div', '', '<span style="font-size:6vmin;color:#C9B48C">' + (kind === 'join' ? '⬇ ⬇' : '⬇ ⬇') + '</span>')); f.main.appendChild(bot);
+        var ans = kind === 'join' ? p.t : p.b;
+        G.choices(f.ch, G.numOptions(ans, kind === 'join' ? 2 : 1, Math.max(p.max, ans + 1), p.ch).map(function (v) { return { html: numB(v), value: v }; }), ans, ctx, {
+          goodSay: kind === 'join' ? p.a + '(과)와 ' + p.b + '(을)를 모으면 ' + p.t + '(이)에요.' : p.t + '(은)는 ' + p.a + '(과)와 ' + p.b + '로 가를 수 있어요.', badSay: '하나씩 세어 봐요.',
+          onGood: function () { if (kind === 'join') { T.classList.remove('q'); T.innerHTML = show(p.t); } else { B.classList.remove('q'); B.innerHTML = show(p.b); } }
+        });
+      }
+    });
+  }
+
+  /* =========== 상황: 많아져요·적어져요 =========== */
+  var SIT = {
+    add: { w: '왔어요', say: function (p) { return p.o[1] + ' ' + N[p.a] + ' ' + p.o[2] + '(이)가 있었는데, ' + N[p.b] + ' ' + p.o[2] + '(이)가 더 왔어요.'; } },
+    join: { w: '모였어요', say: function (p) { return '왼쪽에 ' + p.o[1] + ' ' + N[p.a] + ' ' + p.o[2] + ', 오른쪽에 ' + N[p.b] + ' ' + p.o[2] + '(이)가 있어요. 한곳에 모아요.'; } },
+    take: { w: '갔어요', say: function (p) { return p.o[1] + ' ' + N[p.a] + ' ' + p.o[2] + '(이)가 있었는데, ' + N[p.b] + ' ' + p.o[2] + '(이)가 갔어요.'; } }
+  };
+  function sitApp(id, types, title, lesson) {
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: '#4FA3E0',
+      thumb: function () { var t = types[0]; return G.thumb(G.tEmo('🐟', 40, 50, 30) + G.tEmo('🐟', 76, 50, 30) + (t === 'take' ? '<g opacity=".35">' + G.tEmo('🐟', 112, 50, 30) + '</g>' + G.tTxt('↗', 150, 40, 30, '#E8604C') : G.tTxt('+', 112, 50, 30, '#E8604C') + G.tEmo('🐟', 148, 50, 30)) + G.tTxt(t === 'take' ? '적어져요' : '많아져요', 100, 104, 22, '#E8604C')); },
+      settings: [{ key: 'ask', label: '묻는 것', options: [{ value: 'dir', label: '많아졌나·적어졌나' }, { value: 'res', label: '모두 몇 개' }, { value: 'both', label: '둘 다' }], default: 'dir' }, maxOpt(5), CH],
+      quickKeys: ['ask', 'max'],
+      levels: G.lv([['쉬움', '많아졌나요?', lesson + ' · 많아져요/적어져요', { ask: 'dir', max: 3, choices: 2 }], ['보통', '몇 개가 되었나요?', '5까지, 보기 3개', { ask: 'res', max: 5, choices: 3 }], ['도전', '둘 다 답하기', '9까지, 보기 4개', { ask: 'both', max: 9, choices: 4 }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var t = types[i % types.length], pr = t === 'take' ? pairSub(s.max) : pairAdd(s.max); out.push({ t: t, a: pr[0], b: pr[1], ask: s.ask, ch: s.choices, max: s.max, o: G.pick(OBJ) }); } return G.shuffle(out); },
+      promptText: function (p) { return SIT[p.t].say(p); },
+      render: function (stage, p, ctx) {
+        var f = G.frame(stage, ctx, { prompt: '<span>' + p.o[1] + '(이)가 어떻게 되었나요?</span>', tag: p.t === 'take' ? '적어져요' : '많아져요', color: '#4FA3E0', say: SIT[p.t].say(p) });
+        var sc = G.el('div', 'g3-board'); sc.style.minWidth = '70vw'; sc.style.minHeight = '30vmin'; sc.style.gap = '4vmin';
+        var L = G.el('div', 'c3-row', objs(p.o[0], p.a)), R = G.el('div', 'c3-row');
+        sc.appendChild(L); if (p.t === 'join') { R.innerHTML = objs(p.o[0], p.b); sc.appendChild(R); }
+        f.main.appendChild(sc);
+        G.later(ctx, function () {
+          if (p.t === 'add') { L.insertAdjacentHTML('beforeend', objs(p.o[0], p.b, 'new')); ctx.sfx('pop'); }
+          if (p.t === 'join') { R.style.transition = 'opacity .5s'; R.style.opacity = '0'; G.later(ctx, function () { R.remove(); L.insertAdjacentHTML('beforeend', objs(p.o[0], p.b, 'new')); ctx.sfx('pop'); }, 500); }
+          if (p.t === 'take') { var os = L.querySelectorAll('.c3-o'); for (var i = 0; i < p.b; i++) os[os.length - 1 - i].classList.add('gone'); ctx.sfx('pop'); }
+        }, 1400);
+        var res = p.t === 'take' ? p.a - p.b : p.a + p.b;
+        function askRes() {
+          f.q.innerHTML = G.fix('<span class="g3-tag">' + (p.t === 'take' ? '적어져요' : '많아져요') + '</span><span>' + p.o[1] + '(은)는 <b>모두 몇 ' + p.o[2] + '</b>인가요?</span>'); ctx.speak(p.o[1] + '(은)는 이제 몇 ' + p.o[2] + '인가요?'); f.ch.innerHTML = '';
+          G.choices(f.ch, G.numOptions(res, 0, Math.max(p.max, res + 1), p.ch).map(function (v) { return { html: numB(v), value: v }; }), res, ctx, { goodSay: N[res] + ' ' + p.o[2] + '(이)가 되었어요.', badSay: '남은 것을 하나씩 세어 봐요.' });
+        }
+        G.later(ctx, function () {
+          if (p.ask === 'res') { askRes(); return; }
+          f.q.innerHTML = G.fix('<span class="g3-tag">어떻게 되었나요?</span><span>수가 <b>많아졌나요, 적어졌나요?</b></span>'); ctx.speak('수가 많아졌나요, 적어졌나요?');
+          var dir = p.t === 'take' ? 'less' : 'more';
+          if (p.ask === 'both') {
+            var done = false;
+            [['more', '⬆️', '많아져요'], ['less', '⬇️', '적어져요']].forEach(function (x) { var b = G.el('button', 'g3-b wide', x[1] + '<small>' + x[2] + '</small>'); b.addEventListener('click', function () { if (done || App._busy) return; if (x[0] === dir) { done = true; ctx.sfx('pop'); askRes(); } else { b.classList.add('bad'); ctx.wrong({ rerender: false, say: '처음보다 늘었는지 줄었는지 봐요.' }); } }); f.ch.appendChild(b); });
+          } else G.choices(f.ch, [{ html: '⬆️', label: '많아져요', value: 'more' }, { html: '⬇️', label: '적어져요', value: 'less' }], dir, ctx, { wide: true, goodSay: dir === 'more' ? '수가 많아졌어요.' : '수가 적어졌어요.' });
+        }, 2700);
+      }
+    });
+  }
+
+  /* =========== 비교: 무엇이 더 많은지 (차이) =========== */
+  G.reg({
+    id: 'g3-calc-compare', group: 'g3calc', title: '무엇이 더 많은지 알아볼까요 (덧셈과 뺄셈 7차시)', color: '#9B59B6',
+    thumb: function () { return G.thumb([0, 1, 2, 3].map(function (i) { return G.tEmo('🚲', 40 + i * 36, 36, 24); }).join('') + [0, 1].map(function (i) { return G.tEmo('🧒', 40 + i * 36, 90, 24); }).join('') + '<path d="M40 52V76M76 52V76" stroke="#3BA55C" stroke-width="3"/>' + G.tTxt('2', 160, 90, 30, '#E8604C')); },
+    settings: [{ key: 'ask', label: '묻는 것', options: [{ value: 'which', label: '어느 쪽이 많아요' }, { value: 'diff', label: '몇 개 더 많아요' }], default: 'which' }, maxOpt(5), CH, { key: 'line', label: '짝 짓기 선', options: [{ value: 'on', label: '보여 주기' }, { value: 'off', label: '안 보여 주기' }], default: 'on' }],
+    quickKeys: ['ask', 'max', 'line'],
+    levels: G.lv([['쉬움', '어느 쪽이 많아요', '짝 짓기 선과 함께', { ask: 'which', max: 5, choices: 2, line: 'on' }], ['보통', '몇 개 더 많아요', '짝 짓기 선과 함께, 5까지', { ask: 'diff', max: 5, choices: 3, line: 'on' }], ['도전', '몇 개 더 많아요', '선 없이, 9까지', { ask: 'diff', max: 9, choices: 4, line: 'off' }]]),
+    makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var a = G.rint(2, s.max), b = G.rint(1, a - 1); var pairs = [[['🚲', '자전거', '대'], ['🧒', '어린이', '명']], [['🐶', '강아지', '마리'], ['🦴', '뼈다귀', '개']], [['🥛', '컵', '개'], ['🥄', '숟가락', '개']], [['🐰', '토끼', '마리'], ['🥕', '당근', '개']]][i % 4]; out.push({ a: a, b: b, P: Math.random() < .5 ? pairs : [pairs[1], pairs[0]], ask: s.ask, ch: s.choices, max: s.max, line: s.line === 'on' }); } return out; },
+    promptText: function (p) { return p.ask === 'which' ? '어느 쪽이 더 많은가요?' : p.P[0][1] + '(이)가 ' + p.P[1][1] + '보다 몇 더 많은가요?'; },
+    render: function (stage, p, ctx) {
+      var X = p.P[0], Y = p.P[1];
+      var f = G.frame(stage, ctx, { prompt: p.ask === 'which' ? '어느 쪽이 <b>더 많은가요?</b>' : X[1] + '(이)가 ' + Y[1] + '보다 <b>몇 더 많은가요?</b>', tag: '비교하기', color: '#9B59B6', say: p.ask === 'which' ? X[1] + '(과)와 ' + Y[1] + ' 중에서 어느 쪽이 더 많은가요?' : X[1] + '(이)가 ' + Y[1] + '보다 몇 더 많은가요? 하나씩 짝을 지어 봐요.' });
+      var bd = G.el('div', 'g3-board'); bd.style.flexDirection = 'column'; bd.style.alignItems = 'flex-start';
+      function row(o, n, other) { var r = G.el('div', 'c3-row'); for (var i = 0; i < n; i++) { var c = G.el('span', 'c3-o', o[0]); c.style.width = '10vmin'; c.style.justifyContent = 'center'; if (p.line && i < other) c.style.borderBottom = '.6vmin solid #3BA55C'; else if (p.line) c.style.background = '#FFF1EC'; r.appendChild(c); } return r; }
+      bd.appendChild(row(X, p.a, p.b)); bd.appendChild(row(Y, p.b, p.a)); f.main.appendChild(bd);
+      if (p.ask === 'which') G.choices(f.ch, [{ html: '<span class="g3-e" style="font-size:12vmin">' + X[0] + '</span>', label: X[1], value: 0 }, { html: '<span class="g3-e" style="font-size:12vmin">' + Y[0] + '</span>', label: Y[1], value: 1 }], 0, ctx, { goodSay: X[1] + '(이)가 더 많아요.', badSay: '짝이 없는 것이 남은 쪽을 찾아요.' });
+      else G.choices(f.ch, G.numOptions(p.a - p.b, 1, Math.max(4, p.max - 1), p.ch).map(function (v) { return { html: numB(v), value: v }; }), p.a - p.b, ctx, { goodSay: X[1] + '(이)가 ' + N[p.a - p.b] + ' 더 많아요. ' + p.a + ' 빼기 ' + p.b + '(은)는 ' + (p.a - p.b) + '.', badSay: '짝이 없는 것을 세어 봐요.' });
+    }
+  });
+
+  /* =========== 식 만들기·읽기 =========== */
+  function exprApp(id, op, title, lesson) {
+    var opS = op === '+' ? '더하기' : '빼기';
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: op === '+' ? '#E8604C' : '#4FA3E0',
+      thumb: function () { return op === '+' ? thEq(3, '+', 1, 4) : thEq(4, '−', 1, 3); },
+      settings: [{ key: 'task', label: '활동', options: [{ value: 'sign', label: '기호 고르기' }, { value: 'build', label: '수 카드로 식 만들기' }, { value: 'read', label: '식 읽기' }, { value: 'mix', label: '섞어서' }], default: 'build' }, maxOpt(5)],
+      quickKeys: ['task', 'max'],
+      levels: G.lv([['쉬움', '기호 고르기', lesson + ' · ' + (op === '+' ? '+' : '−') + ' 기호 찾기', { task: 'sign', max: 5 }], ['보통', '수 카드로 식 만들기', '그림을 보고 식 완성', { task: 'build', max: 5 }], ['도전', '식 읽기 + 섞어서', '9까지, 식을 바르게 읽기', { task: 'mix', max: 9 }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var pr = op === '+' ? pairAdd(s.max) : pairSub(s.max); out.push({ a: pr[0], b: pr[1], c: op === '+' ? pr[0] + pr[1] : pr[0] - pr[1], task: s.task === 'mix' ? ['sign', 'build', 'read'][i % 3] : s.task, o: G.pick(OBJ), max: s.max }); } return out; },
+      promptText: function (p) { return '그림을 보고 ' + (op === '+' ? '덧셈식' : '뺄셈식') + '을 만들어요.'; },
+      render: function (stage, p, ctx) {
+        var pic = G.el('div', 'g3-board');
+        if (op === '+') pic.innerHTML = '<div class="c3-row">' + objs(p.o[0], p.a) + '</div><span class="c3-op">+</span><div class="c3-row">' + objs(p.o[0], p.b) + '</div>';
+        else { var h = '<div class="c3-row">'; for (var i = 0; i < p.a; i++) h += '<span class="c3-o' + (i >= p.a - p.b ? ' x' : '') + '">' + p.o[0] + '</span>'; pic.innerHTML = h + '</div>'; }
+        var eq = p.a + ' ' + (op === '+' ? '+' : '−') + ' ' + p.b + ' = ' + p.c;
+        var read = p.a + ' ' + opS + ' ' + p.b + '(은)는 ' + p.c + '(과)와 같습니다';
+        if (p.task === 'read') {
+          var f = G.frame(stage, ctx, { prompt: '<span style="font-size:1.3em">' + eq + '</span> 을 바르게 읽어요', tag: '식 읽기', color: op === '+' ? '#E8604C' : '#4FA3E0', say: '이 식을 바르게 읽은 것을 골라요.' });
+          f.main.appendChild(pic);
+          var wrongOp = op === '+' ? '빼기' : '더하기';
+          var opts = G.shuffle([read, p.a + ' ' + wrongOp + ' ' + p.b + '(은)는 ' + p.c + '(과)와 같습니다', p.b + ' ' + opS + ' ' + p.c + '(은)는 ' + p.a + '(과)와 같습니다']);
+          G.choices(f.ch, opts.map(function (t) { return { html: '<span style="font-size:3.6vmin">' + t + '</span>', value: t }; }), read, ctx, { wide: true, goodSay: read + '.' }).forEach(function (b) { b.style.minHeight = '12vmin'; b.addEventListener('pointerdown', function () { ctx.speak(b.__v); }); });
+          return;
+        }
+        var f2 = G.frame(stage, ctx, { prompt: '그림을 보고 <b>' + (op === '+' ? '덧셈식' : '뺄셈식') + '</b>(을)를 만들어요', tag: p.task === 'sign' ? '기호 고르기' : '식 만들기', color: op === '+' ? '#E8604C' : '#4FA3E0', say: p.task === 'sign' ? '알맞은 기호를 골라요. ' + (op === '+' ? '더 많아졌어요.' : '줄어들었어요.') : '그림을 보고 빈칸에 알맞은 수를 차례로 넣어요.' });
+        f2.main.appendChild(pic);
+        var E = G.el('div', 'c3-eq'); f2.main.appendChild(E);
+        if (p.task === 'sign') {
+          E.innerHTML = '<span>' + p.a + '</span><span class="c3-box cur" id="c3sg"></span><span>' + p.b + '</span><span>=</span><span>' + p.c + '</span>';
+          G.choices(f2.ch, [{ html: '+', label: '더하기', value: '+' }, { html: '−', label: '빼기', value: '-' }, { html: '=', label: '같다', value: '=' }], op === '+' ? '+' : '-', ctx, { goodSay: read + '.', onGood: function () { E.querySelector('.c3-box').textContent = op === '+' ? '+' : '−'; E.querySelector('.c3-box').className = 'c3-box ok'; } });
+          return;
+        }
+        var vals = [p.a, p.b, p.c], k = 0;
+        E.innerHTML = '<span class="c3-box"></span><span>' + (op === '+' ? '+' : '−') + '</span><span class="c3-box"></span><span>=</span><span class="c3-box"></span>';
+        var bx = E.querySelectorAll('.c3-box');
+        function mark() { Array.prototype.forEach.call(bx, function (b, i) { b.classList.toggle('cur', i === k); }); }
+        mark();
+        G.range(0, Math.max(5, p.max)).forEach(function (v) {
+          var b = G.el('button', 'g3-b', numB(v, '7vmin')); b.style.minWidth = b.style.minHeight = 'min(11vmin,9vw)';
+          b.addEventListener('click', function () {
+            if (App._busy || k > 2) return;
+            if (v === vals[k]) { bx[k].textContent = v; bx[k].className = 'c3-box ok'; ctx.sfx('snap'); k++; mark(); if (k === 3) G.later(ctx, function () { ctx.correct({ say: read + '.' }); }, 400); }
+            else ctx.wrong({ rerender: false, say: k === 0 ? '처음에 몇 개 있었는지 세어 봐요.' : k === 1 ? (op === '+' ? '더 온 것' : '없어진 것') + '을 세어 봐요.' : '모두 몇 개인지 세어 봐요.' });
+          });
+          f2.ch.appendChild(b);
+        });
+      }
+    });
+  }
+
+  /* =========== 계산: 구체물 / 바둑돌 / 수직선 =========== */
+  function calcApp(id, op, rep, title, lesson) {
+    var col = op === '+' ? '#E8604C' : '#4FA3E0';
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: col,
+      thumb: function () {
+        if (rep === 'line') { var s = '<line x1="12" y1="86" x2="188" y2="86" stroke="#3A2E1F" stroke-width="4"/>'; for (var i = 0; i <= 5; i++) s += '<circle cx="' + (20 + i * 32) + '" cy="86" r="11" fill="#fff" stroke="#3A2E1F" stroke-width="3"/>' + G.tTxt(i, 20 + i * 32, 87, 13); return G.thumb(s + '<path d="M' + (op === '+' ? '84 70 Q100 40 116 70 M116 70 Q132 40 148 70' : '148 70 Q132 40 116 70') + '" fill="none" stroke="#E8604C" stroke-width="4"/>' + G.tEmo('🐸', op === '+' ? 84 : 148, 52, 20)); }
+        return op === '+' ? thEq(2, '+', 2, 4) : thEq(4, '−', 2, 2);
+      },
+      settings: [maxOpt(5), CH, ZERO, { key: 'help', label: '도움', options: [{ value: 'on', label: '눌러서 세기·화살표' }, { value: 'off', label: '스스로' }], default: 'on' }],
+      quickKeys: ['max', 'choices', 'help'],
+      levels: G.lv([['쉬움', '3까지', lesson + ' · 하나씩 세며', { max: 3, choices: 2, zero: 'off', help: 'on' }], ['보통', '5까지', '교과서 수준 · 보기 3개', { max: 5, choices: 3, zero: 'off', help: 'on' }], ['도전', '9까지 · 0 포함', '스스로, 보기 4개', { max: 9, choices: 4, zero: 'on', help: 'off' }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var pr = op === '+' ? pairAdd(s.max, s.zero === 'on') : pairSub(s.max, s.zero === 'on'); out.push({ a: pr[0], b: pr[1], c: op === '+' ? pr[0] + pr[1] : pr[0] - pr[1], ch: s.choices, max: s.max, help: s.help === 'on', o: G.pick(OBJ) }); } return out; },
+      promptText: function (p) { return p.a + ' ' + (op === '+' ? '더하기' : '빼기') + ' ' + p.b + '(은)는 얼마일까요?'; },
+      render: function (stage, p, ctx) {
+        var opT = op === '+' ? '+' : '−', say = p.a + ' ' + (op === '+' ? '더하기' : '빼기') + ' ' + p.b + '(은)는 얼마일까요?';
+        var f = G.frame(stage, ctx, { prompt: '<span style="font-size:1.4em">' + p.a + ' ' + opT + ' ' + p.b + ' = ?</span>', tag: rep === 'line' ? '수직선' : rep === 'stone' ? '바둑돌' : '구체물', color: col, say: say });
+        var help = p.help || (ctx.tries || 0) >= 2;
+        function answer(extra) { G.choices(f.ch, G.numOptions(p.c, 0, Math.max(p.max, p.c + 1), p.ch).map(function (v) { return { html: numB(v), value: v }; }), p.c, ctx, Object.assign({ goodSay: p.a + ' ' + (op === '+' ? '더하기' : '빼기') + ' ' + p.b + '(은)는 ' + p.c + '(이)에요.', badSay: '하나씩 세어 봐요.' }, extra || {})); }
+        if (rep === 'line') return numberLine(f, p, ctx, op, help);
+        var bd = G.el('div', 'g3-board'); bd.style.minWidth = '60vw'; bd.style.minHeight = '26vmin'; f.main.appendChild(bd);
+        if (op === '+') {
+          if (rep === 'obj') { bd.innerHTML = '<div class="c3-row">' + objs(p.o[0], p.a) + '</div><span class="c3-op">+</span><div class="c3-row">' + objs(p.o[0], p.b, 'new') + '</div>'; }
+          else { bd.innerHTML = '<div class="c3-row">' + stones(p.a) + '</div><span class="c3-op">+</span><div class="c3-row">' + stones(p.b, 'w') + '</div>'; }
+          if (help) { var c = 0; Array.prototype.forEach.call(bd.querySelectorAll('.c3-o,.c3-st'), function (o) { o.style.cursor = 'pointer'; o.addEventListener('click', function () { if (o.__c || App._busy) return; o.__c = 1; c++; o.style.outline = '.5vmin solid #FFC400'; ctx.speak(N[c]); ctx.sfx('tap'); }); }); }
+          answer();
+        } else {
+          // 뺄셈: 구체물은 눌러서 지우기, 바둑돌은 짝 지어 비교
+          if (rep === 'obj') {
+            bd.innerHTML = '<div class="c3-row">' + objs(p.o[0], p.a) + '</div>';
+            f.q.innerHTML = G.fix('<span class="g3-tag">구체물</span><span style="font-size:1.2em">' + p.a + ' − ' + p.b + ' = ?</span><span style="font-size:.7em">' + p.b + '개를 눌러 지워요</span>');
+            ctx.speak(p.o[1] + ' ' + N[p.a] + ' 개 중에서 ' + N[p.b] + ' 개를 눌러 지워요.');
+            var x = 0, os = bd.querySelectorAll('.c3-o');
+            if (p.b === 0) answer();
+            Array.prototype.forEach.call(os, function (o) { o.addEventListener('click', function () { if (App._busy || x >= p.b || o.classList.contains('x')) return; o.classList.add('x'); x++; ctx.sfx('tap'); ctx.speak(N[x]); if (x === p.b) { ctx.speak('남은 것은 몇 개일까요?'); answer(); } }); });
+          } else {
+            bd.style.flexDirection = 'column'; bd.style.alignItems = 'flex-start';
+            var r1 = '<div class="c3-row">', r2 = '<div class="c3-row">';
+            for (var i = 0; i < p.a; i++) r1 += '<span class="c3-st" style="margin:0 1vmin' + (help && i >= p.b ? ';outline:.5vmin solid #E8604C;outline-offset:.4vmin' : '') + '"></span>';
+            for (var j = 0; j < p.b; j++) r2 += '<span class="c3-st w" style="margin:0 1vmin"></span>';
+            bd.innerHTML = r1 + '</div>' + r2 + '</div>';
+            f.q.innerHTML = G.fix('<span class="g3-tag">바둑돌 비교</span><span style="font-size:1.2em">' + p.a + ' − ' + p.b + ' = ?</span>');
+            ctx.speak('검은 돌 ' + N[p.a] + ' 개와 흰 돌 ' + N[p.b] + ' 개를 짝 지어요. 검은 돌이 몇 개 더 많을까요?');
+            answer({ goodSay: '짝이 없는 검은 돌이 ' + p.c + '개. ' + p.a + ' 빼기 ' + p.b + '(은)는 ' + p.c + '(이)에요.' });
+          }
+        }
+      }
+    });
+  }
+  function numberLine(f, p, ctx, op, help) {
+    var max = Math.max(p.max, p.a + (op === '+' ? p.b : 0), 5);
+    var nl = G.el('div', 'c3-nl'), tk = G.el('div', 'c3-ticks'), ticks = [];
+    nl.appendChild(G.el('div', 'ln'));
+    for (var i = 0; i <= max; i++) { var t = G.el('button', 'c3-tk' + (i === p.a ? ' st' : ''), String(i)); t.__v = i; tk.appendChild(t); ticks.push(t); }
+    nl.appendChild(tk);
+    var frog = G.el('div', 'c3-frog g3-e', '🐸'); nl.appendChild(frog);
+    f.main.appendChild(nl);
+    f.q.innerHTML += '<span style="font-size:.66em;color:#8A7550">' + p.a + '에서 ' + (op === '+' ? '오른쪽으로' : '왼쪽으로') + ' ' + p.b + '칸</span>';
+    ctx.speak(p.a + '에서 ' + (op === '+' ? '오른쪽으로 ' : '왼쪽으로 ') + N[p.b] + ' 칸 뛰면 어디에 도착할까요? 도착한 수를 눌러요.');
+    function place(v) { var r = nl.getBoundingClientRect(), q = ticks[v].getBoundingClientRect(); frog.style.left = (q.left + q.width / 2 - r.left) + 'px'; }
+    requestAnimationFrame(function () { place(p.a); });
+    var done = false;
+    if (help) {
+      var hb = G.el('button', 'g3-go alt', '🐸 한 칸씩 뛰어 보기');
+      hb.addEventListener('click', function () { if (App._busy) return; hb.remove(); var k = 0; (function hop() { k++; if (k > p.b) return; var v = p.a + (op === '+' ? k : -k); place(v); ticks[v].classList.add('hop'); ctx.sfx('tap'); ctx.speak(N[k]); G.later(ctx, hop, 650); })(); });
+      f.ch.appendChild(hb);
+    }
+    tk.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('.c3-tk'); if (!t || done || App._busy) return;
+      if (t.__v === p.c) { done = true; place(p.c); t.classList.add('st'); ctx.sfx('pop'); G.later(ctx, function () { ctx.correct({ say: p.a + ' ' + (op === '+' ? '더하기' : '빼기') + ' ' + p.b + '(은)는 ' + p.c + '(이)에요.' }); }, 600); }
+      else ctx.wrong({ rerender: false, say: p.a + '에서 한 칸씩 ' + (op === '+' ? '오른쪽으로' : '왼쪽으로') + ' 세며 뛰어 봐요.' });
+    });
+  }
+
+  /* =========== 문제 해결: 알맞은 식 =========== */
+  var STORY = [
+    { op: '+', t: function (a, b) { return '버스에 ' + a + '명이 타고 있었어요. ' + b + '명이 더 탔어요. 버스에 탄 사람은 모두 몇 명일까요?'; }, e: '🚌', u: '명' },
+    { op: '+', t: function (a, b) { return '필통에 연필이 ' + a + '자루 있어요. ' + b + '자루를 더 넣었어요. 연필은 모두 몇 자루일까요?'; }, e: '✏️', u: '자루' },
+    { op: '+', t: function (a, b) { return '빨간 사과 ' + a + '개와 초록 사과 ' + b + '개가 있어요. 사과는 모두 몇 개일까요?'; }, e: '🍎', u: '개' },
+    { op: '-', t: function (a, b) { return '빵이 ' + a + '개 있었어요. ' + b + '개를 먹었어요. 남은 빵은 몇 개일까요?'; }, e: '🍞', u: '개' },
+    { op: '-', t: function (a, b) { return '버스에 ' + a + '명이 타고 있었어요. ' + b + '명이 내렸어요. 버스에 남은 사람은 몇 명일까요?'; }, e: '🚌', u: '명' },
+    { op: '-', t: function (a, b) { return '풍선이 ' + a + '개 있었는데 ' + b + '개가 날아갔어요. 남은 풍선은 몇 개일까요?'; }, e: '🎈', u: '개' }
+  ];
+  G.reg({
+    id: 'g3-calc-story', group: 'g3calc', title: '알맞은 식 만들어 문제 해결 (덧셈과 뺄셈 17·18차시)', color: '#B05BD6',
+    thumb: function () { return G.thumb(G.tEmo('🚌', 50, 50, 50) + G.tTxt('3 + 2', 140, 40, 26) + G.tTxt('= 5', 140, 80, 26, '#3BA55C')); },
+    settings: [maxOpt(5), { key: 'step', label: '푸는 방법', options: [{ value: 'op', label: '+, − 고르고 답' }, { value: 'eq', label: '알맞은 식 고르고 답' }], default: 'op' }, { key: 'pic', label: '그림', options: [{ value: 'on', label: '보기' }, { value: 'off', label: '글만' }], default: 'on' }],
+    quickKeys: ['max', 'step', 'pic'],
+    levels: G.lv([['쉬움', '+, − 고르기', '5까지, 그림과 함께', { max: 5, step: 'op', pic: 'on' }], ['보통', '알맞은 식 고르기', '5까지, 그림과 함께', { max: 5, step: 'eq', pic: 'on' }], ['도전', '글만 보고 풀기', '9까지', { max: 9, step: 'eq', pic: 'off' }]]),
+    makeRound: function (s, count) { return G.shuffle(STORY).slice(0, count).concat(G.shuffle(STORY)).slice(0, count).map(function (st) { var pr = st.op === '+' ? pairAdd(s.max) : pairSub(s.max); return { st: st, a: pr[0], b: pr[1], c: st.op === '+' ? pr[0] + pr[1] : pr[0] - pr[1], step: s.step, pic: s.pic === 'on', max: s.max }; }); },
+    promptText: function (p) { return p.st.t(p.a, p.b); },
+    render: function (stage, p, ctx) {
+      var f = G.frame(stage, ctx, { prompt: '<b>알맞은 식</b>(을)를 만들어 풀어요', tag: '문제 해결', color: '#B05BD6', say: p.st.t(p.a, p.b) });
+      f.main.appendChild(G.el('div', 'c3-story', p.st.t(p.a, p.b)));
+      if (p.pic) { var pic = G.el('div', 'g3-board'); var h = '<div class="c3-row">'; for (var i = 0; i < p.a; i++) h += '<span class="c3-o' + (p.st.op === '-' && i >= p.a - p.b ? ' x' : '') + '">' + p.st.e + '</span>'; h += '</div>'; if (p.st.op === '+') h += '<span class="c3-op">+</span><div class="c3-row">' + objs(p.st.e, p.b) + '</div>'; pic.innerHTML = h; f.main.appendChild(pic); }
+      var E = G.el('div', 'c3-eq'); f.main.appendChild(E);
+      var opT = p.st.op === '+' ? '+' : '−';
+      function step2() {
+        E.innerHTML = '<span>' + p.a + ' ' + opT + ' ' + p.b + ' =</span><span class="c3-box cur">?</span>';
+        f.ch.innerHTML = ''; ctx.speak(p.a + ' ' + (p.st.op === '+' ? '더하기' : '빼기') + ' ' + p.b + '(은)는 얼마일까요?');
+        G.choices(f.ch, G.numOptions(p.c, 0, Math.max(p.max, p.c + 1), 4).map(function (v) { return { html: numB(v), value: v }; }), p.c, ctx, { goodSay: '답은 ' + p.c + p.st.u + '(이)에요.', onGood: function () { E.querySelector('.c3-box').textContent = p.c; E.querySelector('.c3-box').className = 'c3-box ok'; } });
+      }
+      var done = false;
+      function pick(ok, b, msg) { if (done || App._busy) return; if (ok) { done = true; ctx.sfx('pop'); step2(); } else { b.classList.add('bad'); ctx.wrong({ rerender: false, say: msg }); } }
+      if (p.step === 'op') {
+        E.innerHTML = '<span>' + p.a + '</span><span class="c3-box cur">?</span><span>' + p.b + '</span>';
+        [['+', '더하기 (많아져요)'], ['−', '빼기 (적어져요)']].forEach(function (x) { var b = G.el('button', 'g3-b wide', x[0] + '<small>' + x[1] + '</small>'); b.addEventListener('click', function () { pick(x[0] === opT, b, '많아졌는지 적어졌는지 생각해 봐요.'); }); f.ch.appendChild(b); });
+      } else {
+        var d1 = opT === '+' ? (p.a >= p.b ? p.a + ' − ' + p.b : p.b + ' − ' + p.a) : p.a + ' + ' + p.b; var d2 = p.a + ' ' + opT + ' ' + (p.b + 1); var eqs = G.shuffle([[p.a + ' ' + opT + ' ' + p.b, true], [d1, false], [d2, false]]);
+        eqs.forEach(function (x) { var b = G.el('button', 'g3-b wide', x[0]); b.addEventListener('click', function () { pick(x[1], b, '처음 수와 바뀐 수, 많아졌는지 적어졌는지 살펴봐요.'); }); f.ch.appendChild(b); });
+      }
+    }
+  });
+
+  /* =========== 계산기 =========== */
+  var KEYS = ['7', '8', '9', 'C', '4', '5', '6', '−', '1', '2', '3', '+', '0', '=', '', ''];
+  function calcPad(ctx, onKey) {
+    var c = G.el('div', 'c3-calc'), scr = G.el('div', 'c3-scr', '0'); c.appendChild(scr);
+    KEYS.forEach(function (k) { if (!k) return; var b = G.el('button', 'c3-k' + (k === '+' || k === '−' ? ' op' : k === '=' ? ' eq' : k === 'C' ? ' cl' : ''), k); b.__k = k; if (k === '=') b.style.gridColumn = 'span 3'; b.addEventListener('click', function () { if (App._busy) return; ctx.sfx('tap'); onKey(k, b); }); c.appendChild(b); });
+    return { el: c, scr: scr, key: function (k) { return Array.prototype.filter.call(c.querySelectorAll('.c3-k'), function (b) { return b.__k === k; })[0]; } };
+  }
+  var KNAME = { '+': '더하기 단추', '−': '빼기 단추', '=': '같다 단추', 'C': '지우기 단추' };
+  G.reg({
+    id: 'g3-calc-know', group: 'g3calc', title: '계산기를 알아볼까요 (덧셈과 뺄셈 19차시)', color: '#7D8794',
+    thumb: function () { return G.thumb('<rect x="60" y="6" width="80" height="118" rx="10" fill="#3A4656"/><rect x="68" y="14" width="64" height="22" rx="4" fill="#C9E4C5"/>' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<rect x="' + (68 + (i % 3) * 22) + '" y="' + (44 + Math.floor(i / 3) * 26) + '" width="18" height="20" rx="3" fill="' + (i === 4 ? '#F5C518' : '#F2F2F2') + '"/>'; }).join('')); },
+    settings: [{ key: 'what', label: '찾을 단추', options: [{ value: 'num', label: '숫자 단추' }, { value: 'all', label: '숫자·기호 단추' }], default: 'num' }, { key: 'hint', label: '단추 반짝이기', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], default: 'off' }],
+    quickKeys: ['what', 'hint'],
+    levels: G.lv([['쉬움', '숫자 단추 찾기', '찾을 단추가 반짝여요', { what: 'num', hint: 'on' }], ['보통', '숫자 단추 찾기', '스스로 찾기', { what: 'num', hint: 'off' }], ['도전', '기호 단추도', '+, −, =, 지우기 단추', { what: 'all', hint: 'off' }]]),
+    makeRound: function (s, count) { var pool = s.what === 'num' ? G.range(0, 9).map(String) : ['+', '−', '=', 'C'].concat(G.range(0, 9).map(String)), out = []; var sh = G.shuffle(pool); for (var i = 0; i < count; i++) out.push({ k: sh[i % sh.length], hint: s.hint === 'on' }); return out; },
+    promptText: function (p) { return (KNAME[p.k] || '숫자 ' + p.k + ' 단추') + '를 눌러요.'; },
+    render: function (stage, p, ctx) {
+      var nm = KNAME[p.k] || '숫자 ' + p.k + ' 단추';
+      var f = G.frame(stage, ctx, { prompt: (KNAME[p.k] ? '<span class="g3-num" style="font-size:1.3em;color:#E8604C">' + p.k + '</span> ' : '') + '<b>' + nm + '</b>(을)를 눌러요', tag: '계산기 알기', color: '#7D8794', say: nm + '(을)를 눌러요.' });
+      f.ch.remove();
+      var done = false;
+      var pad = calcPad(ctx, function (k, b) { if (done) return; pad.scr.textContent = k; if (k === p.k) { done = true; G.later(ctx, function () { ctx.correct({ say: nm + '(을)를 찾았어요.' }); }, 300); } else ctx.wrong({ rerender: false, say: G.eun(KNAME[k] || '숫자 ' + k + ' 단추') + ' 아니에요.' }); });
+      f.main.appendChild(pad.el);
+      if (p.hint || (ctx.tries || 0) >= 2) pad.key(p.k).classList.add('g3-hint');
+    }
+  });
+  function calcuApp(id, op, title, lesson) {
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: '#7D8794',
+      thumb: function () { return G.thumb('<rect x="10" y="10" width="100" height="112" rx="10" fill="#3A4656"/><rect x="18" y="18" width="84" height="26" rx="4" fill="#C9E4C5"/>' + G.tTxt(op === '+' ? '2+3' : '5−2', 60, 31, 18) + G.tTxt(op === '+' ? '= 5' : '= 3', 156, 64, 34, '#3BA55C')); },
+      settings: [maxOpt(5), { key: 'guide', label: '단추 안내', options: [{ value: 'on', label: '다음 단추 반짝' }, { value: 'off', label: '스스로' }], default: 'on' }, { key: 'show', label: '문제', options: [{ value: 'eq', label: '식' }, { value: 'story', label: '이야기' }], default: 'eq' }],
+      quickKeys: ['max', 'guide', 'show'],
+      levels: G.lv([['쉬움', '단추 따라 누르기', lesson + ' · 다음 단추가 반짝여요', { max: 5, guide: 'on', show: 'eq' }], ['보통', '식 보고 누르기', '5까지 스스로', { max: 5, guide: 'off', show: 'eq' }], ['도전', '이야기 문제', '9까지, 식을 생각해 누르기', { max: 9, guide: 'off', show: 'story' }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var pr = op === '+' ? pairAdd(s.max) : pairSub(s.max); var st = G.pick(STORY.filter(function (x) { return x.op === op; })); out.push({ a: pr[0], b: pr[1], c: op === '+' ? pr[0] + pr[1] : pr[0] - pr[1], guide: s.guide === 'on', show: s.show, st: st }); } return out; },
+      promptText: function (p) { return p.show === 'story' ? p.st.t(p.a, p.b) + ' 계산기로 구해요.' : '계산기로 ' + p.a + (op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(을)를 계산해요.'; },
+      render: function (stage, p, ctx) {
+        var opT = op === '+' ? '+' : '−';
+        var f = G.frame(stage, ctx, { prompt: p.show === 'story' ? '계산기로 구해요' : '계산기로 <b>' + p.a + ' ' + opT + ' ' + p.b + '</b> 를 계산해요', tag: '계산기로 ' + (op === '+' ? '더하기' : '빼기'), color: '#7D8794', say: p.show === 'story' ? p.st.t(p.a, p.b) + ' 계산기로 구해요.' : '계산기로 ' + p.a + (op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(을)를 계산해요. 순서대로 눌러요.' });
+        f.ch.remove();
+        var wr = G.el('div', 'c3-wr');
+        if (p.show === 'story') wr.appendChild(G.el('div', 'c3-story', p.st.t(p.a, p.b)));
+        var seq = [String(p.a), opT, String(p.b), '='], k = 0, typed = '', done = false;
+        var guide = p.guide || (ctx.tries || 0) >= 2;
+        var pad = calcPad(ctx, function (key) {
+          if (done) return;
+          if (key === 'C') { typed = ''; k = 0; pad.scr.textContent = '0'; mark(); return; }
+          if (key === '=') {
+            var m = typed.match(/^(\d)([+−])(\d)$/);
+            if (!m) { ctx.wrong({ rerender: false, say: '수, 기호, 수를 차례로 누르고 같다 단추를 눌러요.' }); return; }
+            var r = m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3];
+            pad.scr.textContent = r;
+            if (+m[1] === p.a && +m[3] === p.b && m[2] === opT) { done = true; G.later(ctx, function () { ctx.correct({ say: '계산기에 ' + r + '가 나왔어요. ' + p.a + (op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(은)는 ' + r + '.' }); }, 600); }
+            else { ctx.wrong({ rerender: false, say: '다른 식을 눌렀어요. 지우기 단추를 누르고 다시 해요.' }); }
+            return;
+          }
+          if (typed.length >= 3) { ctx.speak('같다 단추를 눌러요.'); return; }
+          typed += key; pad.scr.textContent = typed.replace('−', ' − ').replace('+', ' + '); if (key === seq[k]) k++; mark();
+        });
+        function mark() { Array.prototype.forEach.call(pad.el.querySelectorAll('.c3-k'), function (b) { b.classList.toggle('g3-hint', guide && k < 4 && b.__k === seq[k] && typed.length === k); }); }
+        mark();
+        wr.appendChild(pad.el); f.main.appendChild(wr);
+      }
+    });
+  }
+
+  /* =========== 계산왕 놀이 / 확인 문제 =========== */
+  function kingApp(id, title, lesson, timed) {
+    G.reg({
+      id: id, group: 'g3calc', title: title, color: timed ? '#F2B705' : '#8A7550',
+      thumb: function () { return G.thumb((timed ? G.tEmo('👑', 100, 30, 34) : '') + G.tTxt('4 − 1 = ?', 100, timed ? 72 : 60, 34) + (timed ? '<rect x="30" y="104" width="140" height="10" rx="5" fill="#F0DDBB"/><rect x="30" y="104" width="90" height="10" rx="5" fill="#3BA55C"/>' : '')); },
+      settings: [maxOpt(5), CH, { key: 'ops', label: '계산', options: [{ value: '+', label: '덧셈' }, { value: '-', label: '뺄셈' }, { value: 'mix', label: '섞어서' }], default: 'mix' }].concat(timed ? [{ key: 'sec', label: '제한 시간', options: [{ value: 12, label: '12초' }, { value: 8, label: '8초' }, { value: 5, label: '5초' }], default: 8 }] : [{ key: 'pic', label: '바둑돌 그림', options: [{ value: 'on', label: '함께' }, { value: 'off', label: '식만' }], default: 'on' }]),
+      quickKeys: ['max', 'ops', timed ? 'sec' : 'pic'],
+      levels: G.lv(timed ? [['쉬움', '천천히', lesson + ' · 12초, 5까지', { max: 5, choices: 2, ops: '+', sec: 12 }], ['보통', '덧셈·뺄셈', '8초, 5까지', { max: 5, choices: 3, ops: 'mix', sec: 8 }], ['도전', '빠르게', '5초, 9까지', { max: 9, choices: 4, ops: 'mix', sec: 5 }]]
+        : [['쉬움', '바둑돌과 함께', lesson + ' · 5까지', { max: 5, choices: 2, ops: 'mix', pic: 'on' }], ['보통', '식만 보고', '5까지', { max: 5, choices: 3, ops: 'mix', pic: 'off' }], ['도전', '9까지', '덧셈과 뺄셈 섞어서', { max: 9, choices: 4, ops: 'mix', pic: 'off' }]]),
+      makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) { var op = s.ops === 'mix' ? (i % 2 ? '-' : '+') : s.ops, pr = op === '+' ? pairAdd(s.max) : pairSub(s.max); out.push({ op: op, a: pr[0], b: pr[1], c: op === '+' ? pr[0] + pr[1] : pr[0] - pr[1], ch: s.choices, max: s.max, sec: s.sec, pic: s.pic === 'on' }); } return G.shuffle(out); },
+      promptText: function (p) { return p.a + (p.op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(은)는?'; },
+      render: function (stage, p, ctx) {
+        var opT = p.op === '+' ? '+' : '−';
+        var f = G.frame(stage, ctx, { prompt: timed ? '빨리 풀어 <b>계산왕</b>(이)가 되어요' : '덧셈과 뺄셈 <b>확인 문제</b>', tag: timed ? '계산왕 놀이' : '배운 것 확인', color: timed ? '#F2B705' : '#8A7550', say: p.a + (p.op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(은)는?' });
+        f.main.appendChild(G.el('div', 'c3-eq', '<span>' + p.a + '</span><span style="color:#E8604C">' + opT + '</span><span>' + p.b + '</span><span>=</span><span class="c3-box cur">?</span>'));
+        if (!timed && p.pic) { var r = G.el('div', 'g3-board'); r.innerHTML = p.op === '+' ? '<div class="c3-row">' + stones(p.a) + '</div><span class="c3-op">+</span><div class="c3-row">' + stones(p.b, 'w') + '</div>' : (function () { var h = '<div class="c3-row">'; for (var i = 0; i < p.a; i++) h += '<span class="c3-st' + (i >= p.a - p.b ? ' x' : '') + '"></span>'; return h + '</div>'; })(); f.main.appendChild(r); }
+        if (timed) {
+          var tm = G.el('div', 'c3-tm', '<i></i>'); f.main.appendChild(tm);
+          var bar = tm.firstChild, sec = (ctx.tries || 0) >= 1 ? p.sec * 2 : p.sec;
+          G.later(ctx, function () { void bar.offsetWidth; bar.style.transitionDuration = sec + 's'; bar.style.width = '0%'; }, 60);
+          var to = G.later(ctx, function () { ctx.wrong({ say: '시간이 다 됐어요. 다시 해 봐요.' }); }, sec * 1000 + 300);
+        }
+        G.choices(f.ch, G.numOptions(p.c, 0, Math.max(p.max, p.c + 1), p.ch).map(function (v) { return { html: numB(v), value: v }; }), p.c, ctx, { goodSay: p.a + (p.op === '+' ? ' 더하기 ' : ' 빼기 ') + p.b + '(은)는 ' + p.c + '.', onGood: function () { if (timed) { clearTimeout(to); bar.style.transitionDuration = '0s'; bar.style.width = getComputedStyle(bar).width; } var b = f.main.querySelector('.c3-box'); b.textContent = p.c; b.className = 'c3-box ok'; } });
+      }
+    });
+  }
+
+  /* ---------- 등록 ---------- */
+  joinApp('g3-calc-join', 'join', '수 모으기 (덧셈과 뺄셈 2·3차시)', '2·3차시');
+  joinApp('g3-calc-split', 'split', '수 가르기 (덧셈과 뺄셈 2·3차시)', '2·3차시');
+  sitApp('g3-calc-sit-add', ['add'], '수가 많아져요: 더 와요 (덧셈과 뺄셈 4차시)', '4차시 첨가');
+  sitApp('g3-calc-sit-join', ['join'], '수가 많아져요: 모여요 (덧셈과 뺄셈 5차시)', '5차시 합병');
+  sitApp('g3-calc-sit-take', ['take'], '수가 적어져요 (덧셈과 뺄셈 6차시)', '6차시 제거');
+  sitApp('g3-calc-sit-mix', ['add', 'take', 'join'], '많아질까요, 적어질까요 (덧셈과 뺄셈 8차시)', '8차시');
+  exprApp('g3-calc-expr-add', '+', '덧셈식 만들고 읽기 (덧셈과 뺄셈 9차시)', '9차시');
+  calcApp('g3-calc-add-obj', '+', 'obj', '덧셈하기: 구체물 (덧셈과 뺄셈 10차시)', '10차시');
+  calcApp('g3-calc-add-stone', '+', 'stone', '덧셈하기: 바둑돌 (덧셈과 뺄셈 11차시)', '11차시');
+  calcApp('g3-calc-add-line', '+', 'line', '덧셈하기: 수직선 (덧셈과 뺄셈 12차시)', '12차시');
+  exprApp('g3-calc-expr-sub', '-', '뺄셈식 만들고 읽기 (덧셈과 뺄셈 13차시)', '13차시');
+  calcApp('g3-calc-sub-obj', '-', 'obj', '뺄셈하기: 구체물 지우기 (덧셈과 뺄셈 14차시)', '14차시');
+  calcApp('g3-calc-sub-stone', '-', 'stone', '뺄셈하기: 바둑돌 비교 (덧셈과 뺄셈 15차시)', '15차시');
+  calcApp('g3-calc-sub-line', '-', 'line', '뺄셈하기: 수직선 (덧셈과 뺄셈 16차시)', '16차시');
+  calcuApp('g3-calc-calcu-add', '+', '계산기로 더해 볼까요 (덧셈과 뺄셈 20차시)', '20차시');
+  calcuApp('g3-calc-calcu-sub', '-', '계산기로 빼 볼까요 (덧셈과 뺄셈 21차시)', '21차시');
+  kingApp('g3-calc-check', '덧셈과 뺄셈 확인 문제 (덧셈과 뺄셈 22차시)', '22차시', false);
+  kingApp('g3-calc-king', '계산왕 놀이 (덧셈과 뺄셈 23차시 놀이)', '23차시', true);
+  G.order(['g3-calc-join','g3-calc-split','g3-calc-sit-add','g3-calc-sit-join','g3-calc-sit-take','g3-calc-compare','g3-calc-sit-mix','g3-calc-expr-add','g3-calc-add-obj','g3-calc-add-stone','g3-calc-add-line','g3-calc-expr-sub','g3-calc-sub-obj','g3-calc-sub-stone','g3-calc-sub-line','g3-calc-story','g3-calc-know','g3-calc-calcu-add','g3-calc-calcu-sub','g3-calc-check','g3-calc-king']);
+})();
+</script>
+<!-- G3-END -->
 <script>App.ready && App.ready();</script>
 </body>
 </html>
