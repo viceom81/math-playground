@@ -153,6 +153,8 @@ button{font-family:inherit;cursor:pointer;-webkit-user-select:none;user-select:n
 .stp .sv{min-width:3.4em;text-align:center;font-size:clamp(20px,3.2vmin,28px);font-weight:900;color:#3A2E1F}
 .tg{display:flex;flex-wrap:wrap;gap:6px}
 .tg button{border:3px solid #E3CFA9;background:#fff;border-radius:16px;padding:0 clamp(10px,1.8vmin,18px);min-height:clamp(46px,6.6vmin,56px);font-size:clamp(15px,2.2vmin,19px);font-weight:800;color:#5A4A30}
+.tg.cells button{min-width:clamp(46px,6.6vmin,56px);padding:0;font-size:clamp(17px,2.4vmin,21px)}
+.tg button.nudge{animation:rejshake .4s}
 .tg button.on{background:var(--c,#E8604C);border-color:var(--c,#E8604C);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .lv-foot{display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vmin,32px);padding-top:2px}
 .lv-foot .home{border:none;background:#fff;border-radius:20px;font-size:clamp(18px,2.8vmin,24px);font-weight:800;color:#5A4A30;padding:0 clamp(16px,3vmin,28px);height:clamp(60px,9vmin,80px);display:flex;align-items:center;gap:8px;box-shadow:0 5px 0 #E3CFA9}
@@ -194,6 +196,7 @@ button{font-family:inherit;cursor:pointer;-webkit-user-select:none;user-select:n
 @keyframes selpulse{50%{outline-color:#FFE27A}}
 .app-over{outline:6px dashed #3BA55C!important;outline-offset:-3px;background-color:rgba(59,165,92,.12)!important}
 .app-reject{animation:rejshake .4s}
+.app-dragsrc{cursor:grab;touch-action:none}
 @keyframes rejshake{0%,100%{translate:0}25%{translate:-10px}50%{translate:9px}75%{translate:-6px}}
 </style>
 </head>
@@ -259,6 +262,7 @@ var STORE_KEY = 'math19-settings-v1';
 var COMMON = [
   {key:'count', label:'문제 수', options:[{value:3,label:'3문제'},{value:5,label:'5문제'},{value:8,label:'8문제'}], default:5},
   {key:'mode', label:'방법', options:[{value:'touch',label:'화면 조작'},{value:'present',label:'실물 교구 제시'}], default:'touch'},
+  {key:'input', label:'답하는 방법', options:[{value:'tap',label:'눌러서 고르기'},{value:'drag',label:'끌어서 놓기'}], default:'tap'},
   {key:'voice', label:'음성 안내', options:[{value:true,label:'켬'},{value:false,label:'끔'}], default:true},
   {key:'sound', label:'효과음', options:[{value:true,label:'켬'},{value:false,label:'끔'}], default:true}
 ];
@@ -285,12 +289,13 @@ var COUNT_STEP = {key:'count', label:'문제 수', type:'stepper', min:1, max:10
 function hasLevels(def){ return !!(def && def.levels && def.levels.length); }
 function validFor(s, v){
   if (s.type === 'stepper') return typeof v === 'number' && isFinite(v) && v >= s.min && v <= s.max;
+  if (s.type === 'cells') return Array.isArray(v) && v.length > 0 && v.every(function(x){ return typeof x === 'number' && x >= 0 && x < (s.max || 12) && Math.floor(x) === x; });
   return (s.options || []).some(function(o){ return o.value === v; });
 }
 function lvSpecs(def){ return (def.settings || []).concat([COUNT_STEP]); }
 function matchLevel(def, st){
   var a = store.acts[def.id] || {};
-  var ok = function(L){ var p = L.preset || {}; return Object.keys(p).every(function(k){ return st[k] === p[k]; }); };
+  var ok = function(L){ var p = L.preset || {}; return Object.keys(p).every(function(k){ return Array.isArray(p[k]) ? String(st[k]) === String(p[k]) : st[k] === p[k]; }); };
   if (a.__level) { var L0 = def.levels.filter(function(L){ return L.id === a.__level; })[0]; if (L0 && ok(L0)) return L0; }
   return def.levels.filter(ok)[0] || null;
 }
@@ -398,12 +403,18 @@ function drag(el, opts){
     if (!st.moved && Math.hypot(dx, dy) > 10) {
       st.moved = true; clearSel();
       if (getComputedStyle(el).position === 'static') { st.restorePos = true; el.style.position = 'relative'; }
+      st.sc = 1.08;
+      if (opts.scale) { // 큰 카드는 끄는 동안 손가락 쪽으로 작게
+        var rc = el.getBoundingClientRect();
+        st.sc = typeof opts.scale === 'function' ? opts.scale(rc) : opts.scale;
+        el.style.transformOrigin = (st.x0 - rc.left) + 'px ' + (st.y0 - rc.top) + 'px';
+      }
       el.classList.add('app-dragging');
       sfx('tap');
     }
     if (st.moved) {
       st.tx = dx; st.ty = dy;
-      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.08)';
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + (st.sc || 1.08) + ')';
       setOver(targetAt(e.clientX, e.clientY));
     }
   }
@@ -419,7 +430,7 @@ function drag(el, opts){
     var target = targetAt(e.clientX, e.clientY);
     setOver(null);
     el.classList.remove('app-dragging');
-    el.style.transform = '';
+    el.style.transform = ''; el.style.transformOrigin = '';
     if (s.restorePos) el.style.position = '';
     result(target, s.tx, s.ty);
   }
@@ -445,6 +456,23 @@ function drag(el, opts){
   }
   return dispose;
 }
+/* 답하는 방법: '끌어서 놓기'이면 보기를 손가락(마우스)으로 끌어 목표에 놓아야 답이 돼요.
+   src 를 바로 누르는 것은 막고, 목표에 놓으면 onDrop(목표) (기본: src 를 누른 것으로 처리) */
+App.inputDrag = function(){ return !!(cur && cur.settings && cur.settings.input === 'drag' && cur.settings.mode !== 'present'); };
+App._synth = false;
+App.synthClick = function(node){ App._synth = true; try { node.click(); } finally { App._synth = false; } };
+App.dragAnswer = function(src, targets, onDrop, o){
+  o = o || {};
+  if (!src || !App.inputDrag()) return false;
+  src.classList.add('app-dragsrc');
+  if (!o.keepClick) src.addEventListener('click', function(e){ if (!App._synth) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  var dispose = drag(src, {targets: targets, scale: o.scale, onDrop: function(t){
+    if (onDrop) onDrop(t, src); else App.synthClick(src);
+    return 'ignore';
+  }});
+  cleanups.push(dispose);
+  return true;
+};
 // 탭-탭 방식: 고른 뒤 목표 칸을 누르면 놓기
 document.addEventListener('click', function(e){
   if (!sel) return;
@@ -764,6 +792,26 @@ function setLv(def, key, v){
   var a = actStore(def); a[key] = v; a.__level = 'custom'; save(); sfx('tap');
   renderLvRows(def);
 }
+/* 칸 고르기(여러 칸 켜고 끄기): 활동 설정 type 'cells' */
+function cellsRow(s, v, st, onSet){
+  var n = 8; try { n = typeof s.cells === 'function' ? s.cells(st) : (s.cells || 8); } catch(e) {}
+  var g = document.createElement('div'); g.className = 'tg cells';
+  for (var i = 0; i < n; i++) (function(i){
+    var b = document.createElement('button'); b.textContent = (i + 1);
+    b.setAttribute('aria-label', (i + 1) + '번째 칸');
+    var on = (v || []).indexOf(i) >= 0; if (on) b.className = 'on';
+    b.addEventListener('click', function(){
+      var nv = (v || []).filter(function(x){ return x < n && x !== i; });
+      if (!on) nv.push(i);
+      nv.sort(function(a, b){ return a - b; });
+      var minVis = s.minVisible || 2;
+      if (!nv.length || n - nv.length < minVis) { b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); return; }
+      onSet(nv);
+    });
+    g.appendChild(b);
+  })(i);
+  return g;
+}
 function renderLvRows(def){
   var st = settingsFor(def), box = $('lvRows'); if (!box) return;
   box.innerHTML = '';
@@ -783,6 +831,8 @@ function renderLvRows(def){
       m.addEventListener('click', function(){ if (v - step >= s.min) setLv(def, s.key, v - step); });
       pl.addEventListener('click', function(){ if (v + step <= s.max) setLv(def, s.key, v + step); });
       row.appendChild(w);
+    } else if (s.type === 'cells') {
+      row.appendChild(cellsRow(s, v, st, function(nv){ setLv(def, s.key, nv); }));
     } else {
       var g = document.createElement('div'); g.className = 'tg';
       (s.options || []).forEach(function(o){
@@ -827,8 +877,10 @@ $('tNo').addEventListener('click', function(){ if (!cur || App._busy) return; ma
 
 /* ---------- 빠른 설정 (활동 화면 위) ---------- */
 var MODE_SPEC = COMMON.filter(function(c){ return c.key === 'mode'; })[0];
+var INPUT_SPEC = COMMON.filter(function(c){ return c.key === 'input'; })[0];
 function valLabel(sp, v){
   if (sp.type === 'stepper') { try { return sp.format ? sp.format(v) : v + (sp.unit || ''); } catch(e) { return String(v); } }
+  if (sp.type === 'cells') return (v || []).map(function(x){ return x + 1; }).join('·') + '번 칸';
   var o = (sp.options || []).filter(function(o){ return o.value === v; })[0];
   return o ? o.label : String(v);
 }
@@ -844,6 +896,7 @@ function renderQuickSum(){
   quickSpecs(cur.def).forEach(function(sp){ if (!specDim(sp, st)) parts.push(valLabel(sp, st[sp.key])); });
   parts.push(st.count + '문제');
   if (st.mode === 'present') parts.push('실물 교구');
+  else if (st.input === 'drag') parts.push('끌어서 놓기');
   $('qSum').textContent = parts.join(' · ');
 }
 var qDraft = null;
@@ -858,7 +911,7 @@ function openQuick(){
 function closeQuick(){ var b = $('qBack'); if (b) b.classList.add('hidden'); qDraft = null; }
 function quickPanelSpecs(def){
   var acts = hasLevels(def) ? quickSpecs(def) : (def.settings || []);
-  return acts.concat([COUNT_STEP, MODE_SPEC]);
+  return acts.concat([COUNT_STEP, INPUT_SPEC, MODE_SPEC]);
 }
 function renderQuick(){
   if (!cur || !qDraft) return;
@@ -884,6 +937,8 @@ function renderQuick(){
       m.addEventListener('click', function(){ if (v - step >= sp.min) { qDraft[sp.key] = v - step; sfx('tap'); renderQuick(); } });
       pl.addEventListener('click', function(){ if (v + step <= sp.max) { qDraft[sp.key] = v + step; sfx('tap'); renderQuick(); } });
       row.appendChild(w);
+    } else if (sp.type === 'cells') {
+      row.appendChild(cellsRow(sp, v, qDraft, function(nv){ qDraft[sp.key] = nv; sfx('tap'); renderQuick(); }));
     } else {
       var g = document.createElement('div'); g.className = 'tg';
       (sp.options || []).forEach(function(o){
@@ -901,6 +956,7 @@ function renderQuick(){
     var a = actStore(def);
     quickPanelSpecs(def).forEach(function(sp){
       if (sp === MODE_SPEC) store.common.mode = qDraft.mode;
+      else if (sp === INPUT_SPEC) store.common.input = qDraft.input;
       else a[sp.key] = qDraft[sp.key];
     });
     save(); sfx('pop'); closeQuick(); start(def);
@@ -983,7 +1039,11 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     { name: '빨간색', obj: '빨간색을', base: '#E8604C', dark: '#A8372A', light: '#F6B3A8', dot: 'w' },
     { name: '노란색', obj: '노란색을', base: '#F5C518', dark: '#B48A00', light: '#FBE58A', dot: 'k' },
     { name: '파란색', obj: '파란색을', base: '#4FA3E0', dark: '#1F6DAA', light: '#B3D7F2', dot: 'w' },
-    { name: '초록색', obj: '초록색을', base: '#3FAE5A', dark: '#217A38', light: '#A9DDB4', dot: 'w' }
+    { name: '초록색', obj: '초록색을', base: '#3FAE5A', dark: '#217A38', light: '#A9DDB4', dot: 'w' },
+    { name: '주황색', obj: '주황색을', base: '#F08A24', dark: '#B05E10', light: '#F9C894', dot: 'w' },
+    { name: '보라색', obj: '보라색을', base: '#9B59D0', dark: '#6A3196', light: '#D4B6EE', dot: 'w' },
+    { name: '분홍색', obj: '분홍색을', base: '#F48FB1', dark: '#C2577C', light: '#FBD0DF', dot: 'k' },
+    { name: '갈색', obj: '갈색을', base: '#8D6E63', dark: '#5D4037', light: '#CDB9B1', dot: 'w' }
   ];
   var KOR = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
   var COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
@@ -1038,6 +1098,14 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     '.a1-cyl .a1-cap{position:absolute;left:0;right:0;top:0;height:24%;border-radius:50%;border:0.3vmin solid rgba(0,0,0,.45);box-sizing:border-box}',
     '.a1-cyl.a1-drop{animation:a1-dropk .65s cubic-bezier(.3,.0,.5,1) both}',
     '@keyframes a1-dropk{0%{transform:translate(-50%,-120vh)}70%{transform:translate(-50%,0)}82%{transform:translate(-50%,-12%)}100%{transform:translate(-50%,0)}}',
+    '.a1-wrap.a1-side{flex-direction:row;align-items:stretch;gap:3vmin;padding:2vmin 3vmin}',
+    '.a1-side .a1-top{flex:1 1 50%;flex-direction:column}',
+    '.a1-side .a1-top .a1-cardbox{height:auto;width:min(100%,72vh,46vw)}',
+    '.a1-side .a1-board{flex:0 1 auto;display:grid;align-items:stretch;justify-items:stretch;gap:2vmin;height:100%;width:auto;max-width:50%;min-width:0;align-self:center}',
+    '.a1-side .a1-row{min-height:0;padding:1.4vmin;border-radius:2.6vmin}',
+    '.a1-side .a1-cell{border-radius:1.8vmin}',
+    '.a1-side .a1-cyl{max-width:22vmin}',
+    '@media (orientation:portrait){.a1-wrap.a1-side{flex-direction:column}.a1-side .a1-top .a1-cardbox{width:min(100%,34vh)}}',
     '.a1-present{width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:3vmin}',
     '.a1-present .a1-cardbox{height:min(78vmin,100%)}'
   ].join('\n');
@@ -1085,7 +1153,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     if (cell !== 'dot' && cell !== 'both') cell = 'num';
     return {
       task: task,
-      colors: task === 'number' ? 1 : clampInt(s.colors, 1, 4, 4),
+      colors: task === 'number' ? 1 : clampInt(s.colors, 1, COLORS.length, 4),
       max: clampInt(s.max, 2, 9, 9),
       shape: shape,
       cell: cell,
@@ -1177,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   }
 
   // ---------- level thumbnails ----------
-  var TC = ['#E8604C', '#F5C518', '#4FA3E0', '#3FAE5A'];
+  var TC = COLORS.map(function (c) { return c.base; });
   function dotsSvg(cx, cy, r, n, fill, stroke) {
     var on = DOTS[n] || [], out = '', step = r * 0.55, dr = r * 0.17;
     for (var k = 0; k < on.length; k++) {
@@ -1223,10 +1291,10 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   var LEVELS = [
     { id: 'l1', name: '1단계', title: '색만 찾기 (2색)', desc: '같은 색 줄을 아무 칸이나 눌러요',
       preset: { task: 'color', colors: 2, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
-      thumb: function () { return levelThumb({ rows: 2, cells: 5, card: 'color', ci: 1, cellMode: 'none', hit: 2 }); } },
+      thumb: function () { return levelThumb({ rows: 2, cells: 1, card: 'color', ci: 1, cellMode: 'none', hit: 0 }); } },
     { id: 'l2', name: '2단계', title: '색만 찾기 (4색)', desc: '네 가지 색 중에서 같은 색 줄을 찾아요',
       preset: { task: 'color', colors: 4, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
-      thumb: function () { return levelThumb({ rows: 4, cells: 5, card: 'color', ci: 2, cellMode: 'none', hit: 1 }); } },
+      thumb: function () { return levelThumb({ rows: 4, cells: 1, card: 'color', ci: 2, cellMode: 'none', hit: 0 }); } },
     { id: 'l3', name: '3단계', title: '점 세어 누르기', desc: '굵은 점과 같은 점 칸을 눌러요 (1~5)',
       preset: { task: 'number', colors: 1, max: 5, shape: 'dot', cell: 'dot', memory: 'off', count: 5 },
       thumb: function () { return levelThumb({ rows: 1, cells: 5, card: 'dot', ci: 3, n: 3, cellMode: 'dot' }); } },
@@ -1272,7 +1340,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     },
     settings: [
       { key: 'task', label: '활동', options: [{ value: 'color', label: '색만 찾기' }, { value: 'number', label: '수만 찾기' }, { value: 'both', label: '색과 수' }], default: 'both' },
-      { key: 'colors', label: '색 개수', type: 'stepper', min: 1, max: 4, step: 1, default: 4, unit: '색', format: function (v) { return v + '색'; },
+      { key: 'colors', label: '색 개수(선택지)', type: 'stepper', min: 1, max: 8, step: 1, default: 4, unit: '색', format: function (v) { return v + '색'; },
         showIf: function (s) { return opt(s.task, 'both') !== 'number'; } },
       { key: 'max', label: '수 범위(칸 수)', type: 'stepper', min: 2, max: 9, step: 1, default: 9, format: function (v) { return '1~' + v; } },
       { key: 'shape', label: '카드 수 모양', options: [{ value: 'dot', label: '굵은 점' }, { value: 'num', label: '숫자' }, { value: 'both', label: '점+숫자' }], default: 'num',
@@ -1330,7 +1398,8 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       var say = function (t) { if (ctx.speak) ctx.speak(t); };
       var sfx = function (n) { if (ctx.sfx) ctx.sfx(n); };
 
-      var wrap = el('div', 'a1-wrap');
+      var side = task === 'color';
+      var wrap = el('div', 'a1-wrap' + (side ? ' a1-side' : ''));
       var top = el('div', 'a1-top' + (nc <= 2 ? ' a1-tall' : ''));
       var card = buildCard(problem, cf.shape);
       top.appendChild(card.box);
@@ -1389,7 +1458,15 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
 
       // board
       var board = el('div', 'a1-board');
-      var rowVmin = nc === 1 ? 34 : nc === 2 ? 26 : nc === 3 ? 20 : 17;
+      var rowVmin = nc === 1 ? 34 : nc === 2 ? 26 : nc === 3 ? 20 : nc === 4 ? 17 : Math.max(8, Math.floor(68 / nc));
+      // 색만 찾기: 왼쪽에 보기 카드, 오른쪽에 색마다 한 칸짜리 큰 칸
+      if (side) {
+        max = 1;
+        var cols = nc <= 4 ? 1 : 2;
+        board.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)';
+        board.style.gridTemplateRows = 'repeat(' + Math.ceil(nc / cols) + ',1fr)';
+        board.style.aspectRatio = cols + ' / ' + Math.ceil(nc / cols) * 0.8;
+      }
       var cellFont = Math.round(rowVmin * 0.55);
       var targetRow = null, targetCell = null;
       for (var r = 0; r < nc; r++) {
@@ -1397,8 +1474,10 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         var col = COLORS[ci];
         var row = el('div', 'a1-row');
         row.style.background = col.base;
-        row.style.maxHeight = rowVmin + 'vmin';
-        row.style.maxWidth = 'min(100%,' + Math.round(max * rowVmin * 1.25 + 2) + 'vmin)';
+        if (!side) {
+          row.style.maxHeight = rowVmin + 'vmin';
+          row.style.maxWidth = 'min(100%,' + Math.round(max * rowVmin * 1.25 + 2) + 'vmin)';
+        }
         row.dataset.c = ci;
         for (var n = 1; n <= max; n++) {
           var cell = el('div', 'a1-cell');
@@ -1440,9 +1519,12 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         if (task === 'both' && tries >= 3 && targetCell) targetCell.classList.add('a1-blink');
       }
 
+      // 끌어서 놓기: 보기 카드를 알맞은 칸에 끌어 놓아요 (칸을 바로 누르면 안 돼요)
+      var dragOn = App.dragAnswer && App.dragAnswer(card.box, function () { return Array.prototype.slice.call(board.querySelectorAll('.a1-cell')); }, function (t) { App.synthClick(t); }, { keepClick: true, scale: function (rc) { return Math.min(1, Math.min(innerWidth, innerHeight) * 0.22 / Math.max(rc.width, 1)); } });
       board.addEventListener('click', function (ev) {
         var cell = ev.target.closest && ev.target.closest('.a1-cell');
         if (!cell || locked) return;
+        if (dragOn && !App._synth) return;
         locked = true;
         var tc = Number(cell.dataset.c), tn = Number(cell.dataset.n);
         var colorOk = tc === problem.c;
@@ -5607,6 +5689,9 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         }
       });
       box.appendChild(b); btns.push(b);
+      // 끌어서 놓기: 보기를 문제 칸(가운데 판)으로 끌어 놓아요
+      var g3 = box.closest && box.closest('.g3'), dz = o.dropTo || (g3 && g3.querySelector('.g3-main'));
+      if (dz) App.dragAnswer && App.dragAnswer(b, [dz]);
     });
     function showHint() {
       if (done || (ctx.tries || 0) < (o.hintAfter || 2)) return;
@@ -5680,7 +5765,14 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     '.p3-rows{display:flex;flex-direction:column;gap:clamp(10px,2vmin,22px);align-items:center;width:100%}',
     '.p3-pick{border:none;background:#fff;border-radius:2vmin;padding:1vmin;box-shadow:0 .7vmin 0 #E3CFA9;display:flex;gap:1vmin;align-items:center;font-family:inherit}',
     '.p3-pick.good{outline:.6vmin solid #3BA55C;background:#E6F6E9}',
-    '.p3-pick.bad{opacity:.3;pointer-events:none}'
+    '.p3-pick.bad{opacity:.3;pointer-events:none}',
+    '.p3-board{width:100%;justify-content:center}',
+    '.p3-cell.filled{border-color:#3BA55C;background:#F0FAF2}',
+    '.p3-cell.slot.q.next{animation:p3now 1.2s ease-in-out infinite}',
+    '@keyframes p3now{50%{box-shadow:0 0 0 1.4vmin rgba(232,96,76,.35)}}',
+    '.p3-ch{padding:clamp(6px,1.2vmin,14px)}',
+    '.g3-b.nudge{animation:rejshake .4s}',
+    '@media (prefers-reduced-motion:reduce){.p3-cell.slot.q.next{animation:none}}'
   ].join('\n');
   (function () { if (document.getElementById('p3-style')) return; var s = document.createElement('style'); s.id = 'p3-style'; s.textContent = CSS; document.head.appendChild(s); })();
 
@@ -5750,7 +5842,11 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       G.later(ctx, function () { if (!cells[i]) return; cells[i].classList.remove('beat'); void cells[i].offsetWidth; cells[i].classList.add('beat'); if (it) { if (it.snd) beatSound(it); else ctx.sfx('tap'); } }, 600 + i * (gap || 520));
     });
   }
-  function cellSize(n) { return 'min(' + (Math.floor(84 / Math.max(n, 4))) + 'vw,' + (n <= 4 ? 17 : n <= 6 ? 14 : n <= 8 ? 11.5 : 9) + 'vmin)'; }
+  // 칸 크기: 화면 너비를 꽉 채우고, 높이는 (한 줄 'one' / 두 줄 'two') 남는 만큼
+  function cellSize(n, rows) {
+    var h = rows === 'two' ? '19vh' : rows === 'three' ? '13vh' : '30vh';
+    return 'min(calc((96vw - 6vmin - ' + Math.max(n - 1, 0) + ' * clamp(4px,1vmin,12px)) / ' + Math.max(n, 3) + '),' + h + ')';
+  }
 
   /* ---------- 썸네일 ---------- */
   var ATTR_TH = {
@@ -5769,10 +5865,13 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     for (var j = 0; j < 4; j++) { s += '<rect x="' + (24 + j * 40) + '" y="74" width="32" height="32" rx="6" fill="#FFFBF2" stroke="#C9B48C" stroke-width="2" stroke-dasharray="5 3"/>'; if (j < 2 || guide) s += '<g transform="translate(' + (40 + j * 40) + ' 90) scale(.8)" opacity="' + (j < 2 ? 1 : .3) + '">' + f(j) + '</g>'; }
     return G.thumb(s);
   }
-  function thNext(attr, nCh, mid) {
-    var f = ATTR_TH[attr] || ATTR_TH.color, s = '', hole = mid ? 2 : 4;
-    for (var i = 0; i < 5; i++) s += i === hole ? '<rect x="' + (14 + i * 36) + '" y="22" width="28" height="28" rx="6" fill="#FFF1EC" stroke="#E8604C" stroke-width="2.5"/>' + G.tTxt('?', 28 + i * 36, 37, 20, '#E8604C') : '<g transform="translate(' + (28 + i * 36) + ' 36) scale(.85)">' + f(i) + '</g>';
-    for (var k = 0; k < (nCh || 2); k++) { var x = 100 - (nCh || 2) * 24 + k * 48; s += '<rect x="' + x + '" y="76" width="40" height="40" rx="8" fill="#fff" stroke="#E3CFA9" stroke-width="2"/><g transform="translate(' + (x + 20) + ' 96) scale(.85)">' + f(k + 1) + '</g>'; }
+  function thNext(attr, nCh, where, blanks) {
+    var f = ATTR_TH[attr] || ATTR_TH.color, s = '', k = Math.max(1, Math.min(blanks || 1, 3)), holes = [];
+    if (where === 'mid' || where === 'pick') holes = k === 1 ? [2] : k === 2 ? [1, 3] : [1, 2, 3];
+    else if (where === 'front') for (var a = 0; a < k; a++) holes.push(a);
+    else for (var e = 5 - k; e < 5; e++) holes.push(e);
+    for (var i = 0; i < 5; i++) s += holes.indexOf(i) >= 0 ? '<rect x="' + (14 + i * 36) + '" y="22" width="28" height="28" rx="6" fill="#FFF1EC" stroke="#E8604C" stroke-width="2.5"/>' + G.tTxt('?', 28 + i * 36, 37, 20, '#E8604C') : '<g transform="translate(' + (28 + i * 36) + ' 36) scale(.85)">' + f(i) + '</g>';
+    for (var j = 0; j < (nCh || 2); j++) { var x = 100 - (nCh || 2) * 24 + j * 48; s += '<rect x="' + x + '" y="76" width="40" height="40" rx="8" fill="#fff" stroke="#E3CFA9" stroke-width="2"/><g transform="translate(' + (x + 20) + ' 96) scale(.85)">' + f(j + 1) + '</g>'; }
     return G.thumb(s);
   }
 
@@ -5808,7 +5907,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   function renderCopy(stage, p, ctx, color) {
     var f = G.frame(stage, ctx, { prompt: '규칙을 보고 <b>똑같이</b> 놓아요', tag: '규칙대로 놓기', color: color, say: '위의 규칙을 보고 아래 칸에 똑같이 놓아요. ' + G.wa(p.set.A.n) + ' ' + G.iga(p.set.B.n) + ' 반복돼요.' });
     var seq = seqOf(p.type, p.len, p.set.A, p.set.B);
-    var rows = G.el('div', 'p3-rows'); rows.style.setProperty('--cw', cellSize(p.len));
+    var rows = G.el('div', 'p3-rows'); rows.style.setProperty('--cw', cellSize(p.len, 'two'));
     rows.appendChild(G.el('div', 'p3-lab', '규칙'));
     var r1 = G.el('div', 'p3-row'), r2 = G.el('div', 'p3-row'), model = [], slots = [];
     seq.forEach(function (it) { var c = G.el('div', 'p3-cell', it.h); r1.appendChild(c); model.push(c); });
@@ -5819,7 +5918,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     function mark() { slots.forEach(function (c, i) { c.classList.toggle('next', i === pos); }); model.forEach(function (c, i) { c.style.outline = i === pos && (ctx.tries || 0) >= 1 ? '.5vmin solid #FFC400' : ''; }); }
     mark();
     var pieces = [p.set.A, p.set.B].concat(p.set.D ? [p.set.D] : []);
-    var tray = G.el('div', 'g3-tray'), pw = cellSize(Math.max(p.len, 6));
+    var tray = G.el('div', 'g3-tray'), pw = cellSize(Math.max(p.len, 6), 'three');
     tray.style.setProperty('--pw', pw);
     G.shuffle(pieces).forEach(function (it) {
       var b = G.el('button', 'g3-pc p3-pc', it.h); b.style.width = b.style.height = 'calc(' + pw + ' * 1.25)'; b.style.setProperty('--cw', 'calc(' + pw + ' * 1.25)');
@@ -5839,59 +5938,110 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         }
       });
       tray.appendChild(b);
+      // 끌어서 놓기: 지금 놓을 칸(빨간 테두리)에 끌어 놓아요
+      App.dragAnswer && App.dragAnswer(b, function () { return done ? [] : [slots[pos]]; });
     });
     f.ch.appendChild(tray);
   }
 
   /* ================= 다음에 올 것 찾기 (5~11차시) ================= */
+  // 빈칸 자리 정하기: end(다음에 올 것 · 줄 끝에 이어 붙이기) / mid(가운데) / front(앞) / pick(선생님이 칸 직접 고르기)
+  function holeIdx(s, len) {
+    var k = Math.max(1, s.blanks || 1), out = [], i;
+    if (s.where === 'pick') { out = (s.pick || []).filter(function (x) { return x < len; }); if (!out.length) out = [Math.floor(len / 2)]; }
+    else if (s.where === 'front') { for (i = 0; i < Math.min(k, len - 2); i++) out.push(i); }
+    else if (s.where === 'mid') {
+      var pool = []; for (i = 1; i <= len - 2; i++) pool.push(i);
+      // 가능하면 서로 붙지 않게 골라요
+      var apart = G.shuffle(pool), pickd = [];
+      apart.forEach(function (x) { if (pickd.length < k && pickd.every(function (y) { return Math.abs(y - x) > 1; })) pickd.push(x); });
+      apart.forEach(function (x) { if (pickd.length < Math.min(k, pool.length) && pickd.indexOf(x) < 0) pickd.push(x); });
+      out = pickd;
+    } else { for (i = len - k; i < len; i++) out.push(i); }
+    return out.sort(function (x, y) { return x - y; });
+  }
   function makeNext(attr, s) {
     var set = makeSet(attr, true);
     var type = s.type === 'mix' ? G.pick(['AB', 'AB', 'AAB', 'ABB']) : 'AB';
-    var len = s.show === 'long' ? 8 : 6;
+    var shown = s.show === 'long' ? 8 : 6, k = Math.max(1, s.blanks || 1);
+    // 끝: 보이는 줄 뒤에 만들 칸을 이어 붙여요. 나머지: 줄 안에 빈칸을 둬요.
+    var len = s.where === 'end' ? shown + k : shown;
     var seq = seqOf(type, len, set.A, set.B);
-    var hole = s.where === 'mid' ? G.rint(2, len - 2) : len - 1;
+    var holes = holeIdx(s, len);
     var choices = [set.A, set.B, set.D].filter(Boolean);
     if (s.choices >= 4) { var x = makeSet(set.kind === 'body' || set.kind === 'feet' ? 'color' : set.kind, true); choices.push(x.D || x.A); }
-    var want = seq[hole], rest = G.shuffle(choices.filter(function (c) { return c.k !== want.k; }));
-    choices = [want].concat(rest).slice(0, Math.max(2, s.choices));
-    return { task: 'next', set: set, seq: seq, hole: hole, choices: G.shuffle(choices), cue: s.cue === 'on' };
+    var need = []; holes.forEach(function (h) { if (need.every(function (c) { return c.k !== seq[h].k; })) need.push(seq[h]); });
+    var rest = G.shuffle(choices.filter(function (c) { return need.every(function (n) { return n.k !== c.k; }); }));
+    choices = need.concat(rest).slice(0, Math.max(2, need.length, s.choices));
+    return { task: 'next', set: set, seq: seq, holes: holes, hole: holes[0], end: s.where === 'end', choices: G.shuffle(choices), cue: s.cue === 'on' };
   }
   function nextApp(id, attr, title, color, lesson, extra) {
+    var tA = attr === 'feet' ? 'body' : attr;
     var lv = G.lv([
-      ['쉬움', '길게 보고 고르기', '긴 줄 끝 빈칸, 보기 2개, 소리 단서', { show: 'long', where: 'end', choices: 2, cue: 'on', type: 'AB' }],
-      ['보통', '다음에 올 것', lesson + ' · 보기 3개', { show: 'short', where: 'end', choices: 3, cue: 'off', type: 'AB' }],
-      ['도전', '빈칸이 가운데', '보기 4개', { show: 'short', where: 'mid', choices: 4, cue: 'off', type: 'AB' }],
-      ['도전', '새로운 규칙', 'AAB·ABB 규칙, 빈칸 가운데', { show: 'short', where: 'mid', choices: 3, cue: 'off', type: 'mix' }]
-    ], function (p) { return thNext(attr === 'feet' ? 'body' : attr, p.choices, p.where === 'mid'); });
+      ['쉬움', '길게 보고 고르기', '긴 줄 끝 빈칸, 보기 2개, 소리 단서', { show: 'long', where: 'end', blanks: 1, choices: 2, cue: 'on', type: 'AB' }],
+      ['보통 · 하', '다음에 올 것 1개', lesson + ' · 1개 만들기, 보기 3개', { show: 'short', where: 'end', blanks: 1, choices: 3, cue: 'off', type: 'AB' }],
+      ['보통 · 중', '다음에 올 것 2개', '2개 이어서 만들기, 보기 3개', { show: 'short', where: 'end', blanks: 2, choices: 3, cue: 'off', type: 'AB' }],
+      ['보통 · 상', '다음에 올 것 3개', '3개 이어서 만들기, 보기 4개', { show: 'short', where: 'end', blanks: 3, choices: 4, cue: 'off', type: 'AB' }],
+      ['도전', '빈칸이 가운데', '빈칸 1개, 보기 4개', { show: 'short', where: 'mid', blanks: 1, choices: 4, cue: 'off', type: 'AB' }],
+      ['도전', '새로운 규칙', 'AAB·ABB 규칙, 가운데 빈칸 2개 (개수·자리 조절)', { show: 'long', where: 'mid', blanks: 2, choices: 3, cue: 'off', type: 'mix' }]
+    ], function (p) { return thNext(tA, p.choices, p.where, p.blanks); });
     G.reg({
       id: id, group: 'g3pat', title: title, color: color,
-      thumb: function () { return thNext(attr === 'feet' ? 'body' : attr, 2, false); },
+      thumb: function () { return thNext(tA, 2, 'end', 1); },
       settings: [
-        { key: 'show', label: '보이는 길이', options: [{ value: 'long', label: '길게' }, { value: 'short', label: '짧게' }], default: 'short' },
-        { key: 'where', label: '빈칸 자리', options: [{ value: 'end', label: '끝' }, { value: 'mid', label: '가운데' }], default: 'end' },
+        { key: 'show', label: '보이는 길이', options: [{ value: 'long', label: '길게(8칸)' }, { value: 'short', label: '짧게(6칸)' }], default: 'short' },
+        { key: 'where', label: '빈칸 자리', options: [{ value: 'end', label: '끝(다음에 올 것)' }, { value: 'mid', label: '가운데' }, { value: 'front', label: '앞' }, { value: 'pick', label: '직접 고르기' }], default: 'end' },
+        { key: 'blanks', label: '빈칸 수 · 만들 개수', type: 'stepper', min: 1, max: 4, step: 1, default: 1, unit: '개', showIf: function (st) { return st.where !== 'pick'; } },
+        { key: 'pick', label: '빈칸으로 할 칸 (직접 고르기)', type: 'cells', max: 8, default: [2, 4], cells: function (st) { return st.show === 'long' ? 8 : 6; }, showIf: function (st) { return st.where === 'pick'; } },
         { key: 'choices', label: '보기 수', type: 'stepper', min: 2, max: 4, step: 1, default: 3, unit: '개' },
         { key: 'type', label: '규칙 모양', options: [{ value: 'AB', label: 'AB 반복' }, { value: 'mix', label: 'AB·AAB·ABB' }], default: 'AB' },
         { key: 'cue', label: '소리 단서', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], default: 'off' }
       ],
-      quickKeys: ['show', 'where', 'choices'],
+      quickKeys: ['where', 'blanks', 'pick', 'choices'],
       levels: lv,
       makeRound: function (s, count) { var out = []; for (var i = 0; i < count; i++) out.push(makeNext(attr, s)); return out; },
-      promptText: function (p) { return '규칙을 찾아 빈칸에 올 것을 골라요. ' + nameList(p.set); },
+      promptText: function (p) { var n = (p.holes || [p.hole]).length; return (n > 1 ? (p.end ? '규칙을 찾아 다음에 올 것 ' + G.DET[n] + ' 개를 차례대로 골라요. ' : '규칙을 찾아 빈칸 ' + G.DET[n] + ' 개에 올 것을 차례대로 골라요. ') : '규칙을 찾아 빈칸에 올 것을 골라요. ') + nameList(p.set); },
       render: function (stage, p, ctx) { renderNext(stage, p, ctx, color, extra); }
     });
   }
   function renderNext(stage, p, ctx, color, extra) {
-    var f = G.frame(stage, ctx, { prompt: '빈칸에 <b>무엇</b>(이)가 올까요?', tag: extra || '규칙 찾기', color: color, say: (p.set.kind === 'body' ? '손뼉과 발 구르기 규칙이에요. ' : p.set.kind === 'feet' ? '발바닥 규칙이에요. ' : '') + '규칙을 찾아 빈칸에 올 것을 골라요.' });
-    var row = G.el('div', 'p3-row'); row.style.setProperty('--cw', cellSize(p.seq.length));
+    var holes = p.holes || [p.hole], n = holes.length;
+    var prompt = n > 1 ? (p.end ? '다음에 올 것 <b>' + n + '개</b>를 차례대로 만들어요' : '빈칸 <b>' + n + '개</b>에 올 것을 차례대로 골라요') : '빈칸에 <b>무엇</b>(이)가 올까요?';
+    var say = n > 1 ? (p.end ? '규칙을 찾아 다음에 올 것 ' + G.DET[n] + ' 개를 차례대로 골라요.' : '규칙을 찾아 빈칸 ' + G.DET[n] + ' 개를 왼쪽부터 채워요.') : '규칙을 찾아 빈칸에 올 것을 골라요.';
+    var f = G.frame(stage, ctx, { prompt: prompt, tag: extra || '규칙 찾기', color: color, say: (p.set.kind === 'body' ? '손뼉과 발 구르기 규칙이에요. ' : p.set.kind === 'feet' ? '발바닥 규칙이에요. ' : '') + say });
+    var row = G.el('div', 'p3-row'); row.style.setProperty('--cw', cellSize(p.seq.length, 'one'));
     var cells = [];
-    p.seq.forEach(function (it, i) { var c = G.el('div', 'p3-cell' + (i === p.hole ? ' slot q' : ''), i === p.hole ? '' : it.h); row.appendChild(c); cells.push(c); });
-    var board = G.el('div', 'g3-board'); board.appendChild(row); f.main.appendChild(board);
-    if (p.cue || p.set.kind === 'body' || p.set.kind === 'feet' || (ctx.tries || 0) >= 1) playCue(ctx, cells, p.seq.map(function (x, i) { return i === p.hole ? null : x; }));
-    var want = p.seq[p.hole];
-    G.choices(f.ch, p.choices.map(function (it) { return { html: '<div style="width:13vmin;height:13vmin;display:flex;align-items:center;justify-content:center;--cw:13vmin">' + it.h + '</div>', value: it.k, aria: it.n }; }), want.k, ctx, {
-      onGood: function () { cells[p.hole].innerHTML = want.h; cells[p.hole].classList.remove('q'); },
-      goodSay: G.iga(want.n) + ' 와요. ' + nameList(p.set) + '이 반복돼요.',
-      badSay: '하나씩 짚으며 규칙을 말해 봐요.'
+    p.seq.forEach(function (it, i) { var h = holes.indexOf(i) >= 0; var c = G.el('div', 'p3-cell' + (h ? ' slot q' : ''), h ? '' : it.h); row.appendChild(c); cells.push(c); });
+    var board = G.el('div', 'g3-board p3-board'); board.appendChild(row); f.main.appendChild(board);
+    if (p.cue || p.set.kind === 'body' || p.set.kind === 'feet' || (ctx.tries || 0) >= 1) playCue(ctx, cells, p.seq.map(function (x, i) { return holes.indexOf(i) >= 0 ? null : x; }));
+    var pos = 0, done = false, btns = [];
+    function mark() { holes.forEach(function (h, j) { cells[h].classList.toggle('next', j === pos && n > 1); }); }
+    mark();
+    var cw = 'min(24vmin,26vh,calc((94vw - ' + (p.choices.length - 1) + ' * 2vmin) / ' + p.choices.length + ' - 3vmin))';
+    p.choices.forEach(function (it) {
+      var b = G.el('button', 'g3-b p3-ch', '<div style="width:' + cw + ';height:' + cw + ';display:flex;align-items:center;justify-content:center;--cw:' + cw + '">' + it.h + '</div>');
+      b.setAttribute('aria-label', it.n);
+      b.addEventListener('click', function () {
+        if (done || App._busy) return;
+        var want = p.seq[holes[pos]];
+        if (it.k === want.k) {
+          var c = cells[holes[pos]];
+          c.innerHTML = want.h; c.classList.remove('q', 'next'); c.classList.add('filled', 'beat');
+          ctx.sfx('pop'); beatSound(want); pos++;
+          btns.forEach(function (x) { x.classList.remove('g3-hint'); });
+          if (pos >= n) {
+            done = true; b.classList.add('good');
+            G.later(ctx, function () { ctx.correct({ say: (n > 1 ? '모두 맞게 채웠어요. ' : G.iga(want.n) + ' 와요. ') + nameList(p.set) + '이 반복돼요.' }); }, 450);
+          } else mark();
+        } else {
+          b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+          ctx.wrong({ rerender: false, say: n > 1 ? '하나씩 짚으며 규칙을 말해 봐요. 빨간 테두리 칸에 올 것을 찾아요.' : '하나씩 짚으며 규칙을 말해 봐요.' });
+          G.later(ctx, function () { if (done || (ctx.tries || 0) < 2) return; var w = p.seq[holes[pos]]; btns.forEach(function (x) { x.classList.toggle('g3-hint', x.getAttribute('aria-label') === w.n); }); }, 1700);
+        }
+      });
+      f.ch.appendChild(b); btns.push(b);
+      // 끌어서 놓기: 지금 채울 빈칸(빨간 테두리)에 끌어 놓아요
+      App.dragAnswer && App.dragAnswer(b, function () { return done ? [] : holes.slice(pos).map(function (h) { return cells[h]; }); });
     });
   }
 
