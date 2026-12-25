@@ -1568,14 +1568,14 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   'use strict';
 
   var COLORS = [
-    { name: '빨간색', short: '빨강', obj: '빨간색을', base: '#FF453A', dark: '#D1241B', light: '#FFF1F0', dot: 'w', sym: '●' },
-    { name: '노란색', short: '노랑', obj: '노란색을', base: '#F5B800', dark: '#B88200', light: '#FFFBEB', dot: 'k', sym: '★' },
-    { name: '파란색', short: '파랑', obj: '파란색을', base: '#0A84FF', dark: '#0056CC', light: '#EFF6FF', dot: 'w', sym: '■' },
-    { name: '초록색', short: '초록', obj: '초록색을', base: '#28C756', dark: '#188839', light: '#ECFDF3', dot: 'w', sym: '▲' },
-    { name: '주황색', short: '주황', obj: '주황색을', base: '#FF9500', dark: '#C46C00', light: '#FFF7ED', dot: 'w', sym: '◆' },
-    { name: '보라색', short: '보라', obj: '보라색을', base: '#AF52DE', dark: '#7D28AD', light: '#FAF5FF', dot: 'w', sym: '♥' },
-    { name: '분홍색', short: '분홍', obj: '분홍색을', base: '#FF5C8A', dark: '#C42857', light: '#FFF1F5', dot: 'w', sym: '✿' },
-    { name: '갈색', short: '갈색', obj: '갈색을', base: '#9B7B56', dark: '#6E5233', light: '#FAF6F1', dot: 'w', sym: '⬟' }
+    { name: '빨간색', short: '빨강', obj: '빨간색을', base: '#FF453A', dark: '#C81E17', light: '#FFD6D3', edge: '#FF8A83', dot: 'w', sym: '●' },
+    { name: '노란색', short: '노랑', obj: '노란색을', base: '#F5B800', dark: '#B37B00', light: '#FFF0AD', edge: '#F5CA3B', dot: 'k', sym: '★' },
+    { name: '파란색', short: '파랑', obj: '파란색을', base: '#0A84FF', dark: '#0051B8', light: '#CCE5FF', edge: '#66B2FF', dot: 'w', sym: '■' },
+    { name: '초록색', short: '초록', obj: '초록색을', base: '#28C756', dark: '#158235', light: '#C8F5D4', edge: '#69DB8A', dot: 'w', sym: '▲' },
+    { name: '주황색', short: '주황', obj: '주황색을', base: '#FF9500', dark: '#C26900', light: '#FFE0B5', edge: '#FFB957', dot: 'w', sym: '◆' },
+    { name: '보라색', short: '보라', obj: '보라색을', base: '#AF52DE', dark: '#7A24A8', light: '#EBD1FA', edge: '#CC8AEF', dot: 'w', sym: '♥' },
+    { name: '분홍색', short: '분홍', obj: '분홍색을', base: '#FF5C8A', dark: '#C22554', light: '#FFD4E0', edge: '#FF94B2', dot: 'w', sym: '✿' },
+    { name: '갈색', short: '갈색', obj: '갈색을', base: '#9B7B56', dark: '#6B4E2F', light: '#E8D9C7', edge: '#BCA07E', dot: 'w', sym: '⬟' }
   ];
   var KOR = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
   var COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
@@ -1634,10 +1634,20 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     '.a1-sym{flex:none;width:clamp(62px,8.2vw,92px);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(14px,2vmin,19px);color:#fff;font-weight:900;box-shadow:0 4px 10px -2px rgba(0,0,0,.18),inset 0 1px 1px rgba(255,255,255,.4)}',
     '.a1-sym small{font-size:clamp(11px,1.35vmin,13px);font-weight:900;letter-spacing:-.02em;line-height:1}',
     '.a1-sym.k-sym{color:#1D1D1F}',
-    '.a1-cell{flex:1 1 0;min-width:0;border-radius:14px;background:#FFFFFF;border:1.5px solid rgba(29,29,31,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;font-weight:900;color:#1D1D1F;cursor:pointer;position:relative;overflow:visible;transition:transform .12s,box-shadow .14s,border-color .14s;line-height:1;box-shadow:0 4px 0 rgba(29,29,31,.09),0 2px 6px rgba(29,29,31,.04)}',
-    'body.dark .a1-cell{background:#22293C;color:#F5F5F7;border-color:rgba(255,255,255,.12);box-shadow:0 4px 0 rgba(0,0,0,.4)}',
-    '.a1-cell:hover{transform:translateY(-2px);border-color:var(--rc,#007AFF);box-shadow:0 6px 0 rgba(29,29,31,.11),0 6px 14px rgba(0,0,0,.08)}',
-    '.a1-cell:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(29,29,31,.09)}',
+    '.a1-cell{flex:1 1 0;min-width:0;border-radius:14px;background:#FFFFFF;border:2px solid var(--re,rgba(29,29,31,.12));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;font-weight:900;color:#1D1D1F;cursor:pointer;position:relative;overflow:visible;transition:transform .12s,box-shadow .14s,border-color .14s;line-height:1;box-shadow:0 4px 0 var(--re,rgba(29,29,31,.14)),0 2px 6px rgba(29,29,31,.05)}',
+    'body.dark .a1-cell{background:#22293C;color:#F5F5F7;border-color:var(--rc,rgba(255,255,255,.18));box-shadow:0 4px 0 rgba(0,0,0,.45)}',
+    '.a1-cell:hover{transform:translateY(-2px);border-color:var(--rc,#007AFF);box-shadow:0 6px 0 var(--rc,#007AFF),0 6px 14px rgba(0,0,0,.09)}',
+    '.a1-cell:active{transform:translateY(2px);box-shadow:0 1px 0 var(--re,rgba(29,29,31,.12))}',
+    /* 색만 찾기(1~2단계) 전용 — 전체가 선명한 3D 컬러 블록 선택지! */
+    '.a1-side .a1-row{background:transparent !important;border:none !important;padding:0 !important;box-shadow:none !important}',
+    '.a1-side .a1-cell.a1-color-tile{border-radius:26px;border:3px solid rgba(255,255,255,.88);color:#FFFFFF;gap:10px;padding:16px;box-shadow:0 8px 0 var(--rd,rgba(0,0,0,.22)),0 16px 32px -8px rgba(0,0,0,.22),inset 0 6px 14px rgba(255,255,255,.32)}',
+    '.a1-side .a1-cell.a1-color-tile.k-txt{color:#1D1D1F}',
+    '.a1-side .a1-cell.a1-color-tile:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 12px 0 var(--rd,rgba(0,0,0,.22)),0 22px 38px -8px rgba(0,0,0,.26),inset 0 6px 14px rgba(255,255,255,.4)}',
+    '.a1-side .a1-cell.a1-color-tile:active{transform:translateY(4px);box-shadow:0 2px 0 var(--rd,rgba(0,0,0,.22))}',
+    '.a1-ct-ring{width:clamp(54px,11vmin,88px);height:clamp(54px,11vmin,88px);border-radius:50%;background:rgba(255,255,255,.26);border:3px dashed rgba(255,255,255,.78);display:flex;align-items:center;justify-content:center;font-size:clamp(26px,5.2vmin,44px);box-shadow:inset 0 2px 6px rgba(0,0,0,.08)}',
+    '.a1-side .a1-cell.a1-color-tile.k-txt .a1-ct-ring{background:rgba(29,29,31,.09);border-color:rgba(29,29,31,.38)}',
+    '.a1-ct-name{font-size:clamp(20px,3.6vmin,34px);font-weight:900;letter-spacing:-.03em;text-shadow:0 2px 6px rgba(0,0,0,.18)}',
+    '.a1-side .a1-cell.a1-color-tile.k-txt .a1-ct-name{text-shadow:0 1px 2px rgba(255,255,255,.45)}',
     '.a1-cell .a1-cdots{position:relative;height:62%;aspect-ratio:1/1;max-width:90%}',
     '.a1-cell.a1-both .a1-cdots{height:46%}',
     '.a1-cell .a1-cdots .a1-dotgrid{inset:4%}',
@@ -2076,8 +2086,10 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         var col = COLORS[ci];
         var row = el('div', 'a1-row');
         row.style.background = col.light;
-        row.style.borderColor = col.base + '44';
+        row.style.borderColor = col.edge;
         row.style.setProperty('--rc', col.base);
+        row.style.setProperty('--re', col.edge);
+        row.style.setProperty('--rd', col.dark);
         if (!side) {
           row.style.maxHeight = rowVmin + 'vmin';
         }
@@ -2106,8 +2118,11 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
               cell.appendChild(cd);
             }
           } else {
+            cell.classList.add('a1-color-tile');
+            if (col.dot === 'k') cell.classList.add('k-txt');
+            cell.style.background = 'linear-gradient(155deg,' + col.base + ' 0%,' + col.dark + ' 100%)';
             cell.setAttribute('aria-label', col.name);
-            cell.innerHTML = '<span style="font-size:clamp(22px,4.5vmin,40px);color:' + col.dark + '">' + col.sym + '</span>';
+            cell.innerHTML = '<div class="a1-ct-ring">' + col.sym + '</div><div class="a1-ct-name">' + col.name + '</div>';
           }
           row.appendChild(cell);
           if (ci === problem.c && (task === 'color' || n === problem.n)) {
