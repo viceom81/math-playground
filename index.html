@@ -1568,15 +1568,24 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   'use strict';
 
   var COLORS = [
-    { name: '빨간색', short: '빨강', obj: '빨간색을', base: '#FF453A', dark: '#C81E17', light: '#FFD6D3', edge: '#FF8A83', dot: 'w', sym: '●' },
-    { name: '노란색', short: '노랑', obj: '노란색을', base: '#F5B800', dark: '#B37B00', light: '#FFF0AD', edge: '#F5CA3B', dot: 'k', sym: '★' },
-    { name: '파란색', short: '파랑', obj: '파란색을', base: '#0A84FF', dark: '#0051B8', light: '#CCE5FF', edge: '#66B2FF', dot: 'w', sym: '■' },
-    { name: '초록색', short: '초록', obj: '초록색을', base: '#28C756', dark: '#158235', light: '#C8F5D4', edge: '#69DB8A', dot: 'w', sym: '▲' },
-    { name: '주황색', short: '주황', obj: '주황색을', base: '#FF9500', dark: '#C26900', light: '#FFE0B5', edge: '#FFB957', dot: 'w', sym: '◆' },
-    { name: '보라색', short: '보라', obj: '보라색을', base: '#AF52DE', dark: '#7A24A8', light: '#EBD1FA', edge: '#CC8AEF', dot: 'w', sym: '♥' },
-    { name: '분홍색', short: '분홍', obj: '분홍색을', base: '#FF5C8A', dark: '#C22554', light: '#FFD4E0', edge: '#FF94B2', dot: 'w', sym: '✿' },
-    { name: '갈색', short: '갈색', obj: '갈색을', base: '#9B7B56', dark: '#6B4E2F', light: '#E8D9C7', edge: '#BCA07E', dot: 'w', sym: '⬟' }
+    { name: '빨간색', short: '빨강', obj: '빨간색을', base: '#FF453A', dark: '#C81E17', light: '#FFD6D3', edge: '#FF8A83', dot: 'w', sym: '●',
+      items: [{e:'🍎',n:'사과'},{e:'🍓',n:'딸기'},{e:'🚒',n:'소방차'},{e:'🐞',n:'무당벌레'}] },
+    { name: '노란색', short: '노랑', obj: '노란색을', base: '#F5B800', dark: '#B37B00', light: '#FFF0AD', edge: '#F5CA3B', dot: 'k', sym: '★',
+      items: [{e:'🐥',n:'병아리'},{e:'🍌',n:'바나나'},{e:'🌻',n:'해바라기'},{e:'⭐',n:'별'}] },
+    { name: '파란색', short: '파랑', obj: '파란색을', base: '#0A84FF', dark: '#0051B8', light: '#CCE5FF', edge: '#66B2FF', dot: 'w', sym: '■',
+      items: [{e:'🐳',n:'고래'},{e:'🫐',n:'블루베리'},{e:'🚙',n:'파란 차'},{e:'💎',n:'보석'}] },
+    { name: '초록색', short: '초록', obj: '초록색을', base: '#28C756', dark: '#158235', light: '#C8F5D4', edge: '#69DB8A', dot: 'w', sym: '▲',
+      items: [{e:'🐸',n:'개구리'},{e:'🥦',n:'브로콜리'},{e:'🍀',n:'클로버'},{e:'🦖',n:'공룡'}] },
+    { name: '주황색', short: '주황', obj: '주황색을', base: '#FF9500', dark: '#C26900', light: '#FFE0B5', edge: '#FFB957', dot: 'w', sym: '◆',
+      items: [{e:'🍊',n:'귤'},{e:'🥕',n:'당근'},{e:'🎃',n:'호박'},{e:'🦊',n:'여우'}] },
+    { name: '보라색', short: '보라', obj: '보라색을', base: '#AF52DE', dark: '#7A24A8', light: '#EBD1FA', edge: '#CC8AEF', dot: 'w', sym: '♥',
+      items: [{e:'🍇',n:'포도'},{e:'🍆',n:'가지'},{e:'🦄',n:'유니콘'},{e:'☂️',n:'우산'}] },
+    { name: '분홍색', short: '분홍', obj: '분홍색을', base: '#FF5C8A', dark: '#C22554', light: '#FFD4E0', edge: '#FF94B2', dot: 'w', sym: '✿',
+      items: [{e:'🌸',n:'벚꽃'},{e:'🍑',n:'복숭아'},{e:'🦩',n:'홍학'},{e:'🐷',n:'돼지'}] },
+    { name: '갈색', short: '갈색', obj: '갈색을', base: '#9B7B56', dark: '#6B4E2F', light: '#E8D9C7', edge: '#BCA07E', dot: 'w', sym: '⬟',
+      items: [{e:'🐻',n:'곰돌이'},{e:'🌰',n:'밤'},{e:'🍫',n:'초콜릿'},{e:'🍪',n:'쿠키'}] }
   ];
+  var colorVisual = 'story'; // 'story' (실생활 집·친구) | 'block' (순수 색 블록)
   var KOR = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
   var COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
   var DOTS = {
@@ -1648,6 +1657,46 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     '.a1-side .a1-cell.a1-color-tile.k-txt .a1-ct-ring{background:rgba(29,29,31,.09);border-color:rgba(29,29,31,.38)}',
     '.a1-ct-name{font-size:clamp(20px,3.6vmin,34px);font-weight:900;letter-spacing:-.03em;text-shadow:0 2px 6px rgba(0,0,0,.18)}',
     '.a1-side .a1-cell.a1-color-tile.k-txt .a1-ct-name{text-shadow:0 1px 2px rgba(255,255,255,.45)}',
+    /* === 전자칠판 5대 통합 연출: 실생활 집·자석 합체·리퀴드 물감 파동·바구니 분류 === */
+    '.a1-mode-sw{display:inline-flex;background:rgba(29,29,31,.07);padding:3px;border-radius:999px;gap:2px;margin-top:4px}',
+    'body.dark .a1-mode-sw{background:rgba(255,255,255,.1)}',
+    '.a1-mode-sw button{border:none;background:transparent;color:var(--ink-2,#515154);font-size:12.5px;font-weight:800;padding:5px 11px;border-radius:999px;white-space:nowrap}',
+    '.a1-mode-sw button.on{background:#fff;color:#1D1D1F;box-shadow:0 2px 6px rgba(0,0,0,.12)}',
+    '.a1-story-emo{font-size:clamp(54px,11vmin,94px);line-height:1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.18));animation:a1Bob 2.4s ease-in-out infinite;position:relative;z-index:2}',
+    '@keyframes a1Bob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.05)}}',
+    /* 색깔 집 (실생활 친구 모드) */
+    '.a1-house{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%}',
+    '.a1-roof{width:clamp(110px,22vmin,175px);height:clamp(34px,6vmin,48px);background:rgba(255,255,255,.32);clip-path:polygon(50% 0%,100% 100%,0% 100%);border-radius:6px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.12))}',
+    '.a1-door{width:clamp(68px,13vmin,104px);height:clamp(68px,13vmin,104px);border-radius:50% 50% 18px 18px;background:rgba(255,255,255,.88);border:3px solid rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;font-size:clamp(30px,6vmin,48px);box-shadow:inset 0 4px 10px rgba(0,0,0,.12);transition:transform .25s,background .25s}',
+    '.a1-cell.a1-merged .a1-door{transform:scale(1.12);background:#FFFBEB;box-shadow:0 0 0 8px rgba(255,255,255,.45)}',
+    '.a1-merge-tag{position:absolute;top:12px;right:14px;padding:5px 14px;border-radius:999px;background:#FFFFFF;color:#1D1D1F;font-size:15px;font-weight:900;box-shadow:0 6px 16px rgba(0,0,0,.2);animation:pop .35s ease}',
+    /* 날아가는 자석 토큰 + 풀스크린 리퀴드 물감 파동 + 깨어나는 색깔 세상 */
+    '.a1-fly{position:fixed;z-index:4500;pointer-events:none;border-radius:28%;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 36px rgba(0,0,0,.28);border:4px solid rgba(255,255,255,.95);transition:transform .52s cubic-bezier(.22,1.18,.36,1),opacity .25s}',
+    '.a1-ripple-layer{position:fixed;inset:0;z-index:4200;pointer-events:none;overflow:hidden}',
+    '.a1-ripple{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;opacity:.42;animation:a1Rip .95s cubic-bezier(.16,1,.3,1) forwards}',
+    '@keyframes a1Rip{0%{transform:scale(1);opacity:.55}100%{transform:scale(72);opacity:0}}',
+    '.a1-bloom{position:absolute;font-size:clamp(42px,8vmin,76px);animation:a1Bloom 1s cubic-bezier(.22,1.4,.36,1) both;filter:drop-shadow(0 10px 18px rgba(0,0,0,.2))}',
+    '@keyframes a1Bloom{0%{transform:scale(.2) rotate(-18deg);opacity:0;filter:grayscale(1)}45%{transform:scale(1.22) rotate(6deg);opacity:1;filter:grayscale(0)}100%{transform:scale(1) rotate(0);opacity:0}}',
+    /* 🧺 같은 색 바구니 분류 모드 (4안) */
+    '.a1-sort-wrap{display:flex;flex-direction:column;width:100%;height:100%;padding:clamp(10px,1.6vmin,18px) clamp(16px,2.8vw,36px);gap:14px;max-width:1180px;margin:0 auto;box-sizing:border-box}',
+    '.a1-sort-head{display:flex;align-items:center;justify-content:center}',
+    '.a1-sort-pool{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:clamp(14px,2.6vmin,28px);padding:12px}',
+    '.a1-orb{width:clamp(104px,17vmin,148px);height:clamp(104px,17vmin,148px);border-radius:30%;border:4px solid rgba(255,255,255,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;position:relative;box-shadow:0 8px 0 var(--od,rgba(0,0,0,.22)),0 16px 28px -6px rgba(0,0,0,.2),inset 0 6px 12px rgba(255,255,255,.36);transition:transform .16s,opacity .25s;animation:a1Bob 2.8s ease-in-out infinite}',
+    '.a1-orb:nth-child(2n){animation-delay:-.9s}.a1-orb:nth-child(3n){animation-delay:-1.7s}',
+    '.a1-orb:hover{transform:translateY(-6px) scale(1.06)!important}',
+    '.a1-orb:active{transform:scale(.94)!important}',
+    '.a1-orb.done{opacity:0;pointer-events:none;transform:scale(.3)!important}',
+    '.a1-orb .oe{font-size:clamp(42px,7.5vmin,66px);line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18))}',
+    '.a1-orb .on{font-size:13px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.25)}',
+    '.a1-orb.k-txt .on{color:#1D1D1F;text-shadow:none}',
+    '.a1-basket{flex:none;margin:0 auto;width:min(640px,100%);min-height:clamp(104px,16vmin,136px);border-radius:26px 26px 42px 42px;border:4px solid rgba(255,255,255,.92);padding:12px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 0 var(--bd,rgba(0,0,0,.22)),0 20px 40px -10px rgba(0,0,0,.24),inset 0 6px 14px rgba(255,255,255,.32);position:relative;transition:transform .2s}',
+    '.a1-basket.pop{transform:scale(1.04)}',
+    '.a1-b-top{display:flex;align-items:center;gap:10px;font-size:clamp(18px,2.8vmin,25px);font-weight:900;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.18)}',
+    '.a1-basket.k-txt .a1-b-top{color:#1D1D1F;text-shadow:none}',
+    '.a1-b-slots{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px}',
+    '.a1-b-slot{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.28);border:2.5px dashed rgba(255,255,255,.78);display:flex;align-items:center;justify-content:center;font-size:30px}',
+    '.a1-basket.k-txt .a1-b-slot{background:rgba(29,29,31,.08);border-color:rgba(29,29,31,.35)}',
+    '.a1-b-slot.in{background:rgba(255,255,255,.94);border-style:solid;border-color:#fff;animation:pop .35s ease}',
     '.a1-cell .a1-cdots{position:relative;height:62%;aspect-ratio:1/1;max-width:90%}',
     '.a1-cell.a1-both .a1-cdots{height:46%}',
     '.a1-cell .a1-cdots .a1-dotgrid{inset:4%}',
@@ -1718,7 +1767,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   function conf(s) {
     s = s || {};
     var task = opt(s.task, 'both');
-    if (task !== 'color' && task !== 'number') task = 'both';
+    if (task !== 'color' && task !== 'sort' && task !== 'number') task = 'both';
     var shape = opt(s.shape, 'num');
     if (shape !== 'dot' && shape !== 'both') shape = 'num';
     var cell = opt(s.cell, 'num');
@@ -1733,6 +1782,43 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     };
   }
 
+  /* 전자칠판 풀스크린 리퀴드 물감 파동 + 색깔 사물 깨어나기 연출 */
+  function playColorMagic(col, cx, cy) {
+    if (document.body.classList.contains('calm')) return;
+    var lay = el('div', 'a1-ripple-layer');
+    var rip = el('div', 'a1-ripple');
+    rip.style.left = cx + 'px'; rip.style.top = cy + 'px';
+    rip.style.background = 'radial-gradient(circle,' + col.base + ' 0%,' + col.light + ' 70%,transparent 100%)';
+    lay.appendChild(rip);
+    var pos = [[18, 26], [82, 24], [22, 76], [78, 74]];
+    (col.items || []).slice(0, 4).forEach(function (it, idx) {
+      var b = el('div', 'a1-bloom', it.e);
+      b.style.left = pos[idx][0] + '%'; b.style.top = pos[idx][1] + '%';
+      b.style.animationDelay = (idx * 80) + 'ms';
+      lay.appendChild(b);
+    });
+    document.body.appendChild(lay);
+    setTimeout(function () { if (lay.parentNode) lay.parentNode.removeChild(lay); }, 1150);
+  }
+  function flyToTarget(fromEl, toEl, col, innerHtml, onLand) {
+    if (!fromEl || !toEl || document.body.classList.contains('calm')) { if (onLand) onLand(); return; }
+    var r1 = fromEl.getBoundingClientRect(), r2 = toEl.getBoundingClientRect();
+    var fl = el('div', 'a1-fly', innerHtml);
+    fl.style.left = r1.left + 'px'; fl.style.top = r1.top + 'px';
+    fl.style.width = r1.width + 'px'; fl.style.height = r1.height + 'px';
+    fl.style.background = 'linear-gradient(145deg,' + col.base + ' 0%,' + col.dark + ' 100%)';
+    document.body.appendChild(fl);
+    void fl.offsetWidth;
+    var dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    var dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+    fl.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(0.72)';
+    setTimeout(function () {
+      fl.style.opacity = '0';
+      if (onLand) onLand(r2.left + r2.width / 2, r2.top + r2.height / 2);
+      setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 260);
+    }, 520);
+  }
+
   function dotGrid(n, tone) {
     var g = el('div', 'a1-dotgrid' + (tone === 'w' ? ' w' : ''));
     var on = DOTS[n] || [];
@@ -1745,13 +1831,16 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
     return g;
   }
 
-  // card face. task color → plain colour circle
+  // card face. task color → plain colour circle or living story item
   function buildFront(problem, shape) {
     var col = COLORS[problem.c];
     var face = el('div', 'a1-face a1-front');
     var circle = el('div', 'a1-circle' + (col.dot === 'k' ? ' k-txt' : ''));
     circle.style.background = 'linear-gradient(145deg,' + col.base + ' 0%,' + col.dark + ' 100%)';
-    if (problem.task !== 'color') {
+    if (problem.task === 'color' && colorVisual === 'story' && col.items) {
+      var it = col.items[(problem.itemIdx || 0) % col.items.length];
+      circle.appendChild(el('div', 'a1-story-emo', it.e));
+    } else if (problem.task !== 'color') {
       if (shape === 'dot') {
         circle.appendChild(dotGrid(problem.n, col.dot));
       } else {
@@ -1801,7 +1890,14 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   function promptText(problem, settings) {
     var cf = conf(settings);
     var col = COLORS[problem.c];
-    if (problem.task === 'color') return col.obj + ' 찾아요';
+    if (problem.task === 'sort') return col.name + '만 골라 바구니에 모두 담아요!';
+    if (problem.task === 'color') {
+      if (colorVisual === 'story' && col.items) {
+        var it = col.items[(problem.itemIdx || 0) % col.items.length];
+        return col.name + ' ' + it.n + '를 같은 색 집으로 데려다 줘요!';
+      }
+      return col.obj + ' 찾아요';
+    }
     var dotOnly = cf.shape === 'dot';
     if (problem.task === 'number') {
       return dotOnly ? '점을 세어 보고, 같은 수를 찾아요' : KOR[problem.n] + '를 찾아요';
@@ -1811,7 +1907,8 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
 
   function correctSay(problem) {
     var col = COLORS[problem.c];
-    if (problem.task === 'color') return col.name + ', 맞았어요!';
+    if (problem.task === 'sort') return col.name + '만 쏙쏙 다 담았어요! 최고예요!';
+    if (problem.task === 'color') return '똑같은 ' + col.name + '! 맞았어요!';
     if (problem.task === 'number') return KOR[problem.n] + ', 맞았어요!';
     return col.name + ' ' + KOR[problem.n] + ', 맞았어요!';
   }
@@ -1861,12 +1958,15 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
   }
 
   var LEVELS = [
-    { id: 'l1', name: '1단계', title: '색만 찾기 (2색)', desc: '같은 색 줄을 아무 칸이나 눌러요',
+    { id: 'l1', name: '1단계', title: '색만 찾기 (2색)', desc: '같은 색 집·블록을 찾아 자석처럼 합쳐요',
       preset: { task: 'color', colors: 2, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
       thumb: function () { return levelThumb({ rows: 2, cells: 1, card: 'color', ci: 1, cellMode: 'none', hit: 0 }); } },
-    { id: 'l2', name: '2단계', title: '색만 찾기 (4색)', desc: '네 가지 색 중에서 같은 색 줄을 찾아요',
+    { id: 'l2', name: '2단계', title: '색만 찾기 (4색)', desc: '네 가지 색 중 같은 색 집·블록을 찾아요',
       preset: { task: 'color', colors: 4, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 5 },
       thumb: function () { return levelThumb({ rows: 4, cells: 1, card: 'color', ci: 2, cellMode: 'none', hit: 0 }); } },
+    { id: 'l2b', name: '2-2단계', title: '같은 색 바구니 담기', desc: '여러 색 친구 중 같은 색만 바구니에 모두 담아요',
+      preset: { task: 'sort', colors: 3, max: 5, shape: 'num', cell: 'num', memory: 'off', count: 4 },
+      thumb: function () { return '<svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg"><circle cx="52" cy="40" r="18" fill="#F5B800"/><circle cx="100" cy="34" r="18" fill="#FF453A"/><circle cx="148" cy="40" r="18" fill="#F5B800"/><rect x="44" y="76" width="112" height="46" rx="16" fill="#F5B800" stroke="#B37B00" stroke-width="3"/><text x="100" y="105" text-anchor="middle" font-size="18" font-weight="900" fill="#1D1D1F" font-family="sans-serif">노랑 바구니</text></svg>'; } },
     { id: 'l3', name: '3단계', title: '점 세어 누르기', desc: '굵은 점과 같은 점 칸을 눌러요 (1~5)',
       preset: { task: 'number', colors: 1, max: 5, shape: 'dot', cell: 'dot', memory: 'off', count: 5 },
       thumb: function () { return levelThumb({ rows: 1, cells: 5, card: 'dot', ci: 3, n: 3, cellMode: 'dot' }); } },
@@ -1913,7 +2013,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         '</svg>';
     },
     settings: [
-      { key: 'task', label: '활동', options: [{ value: 'color', label: '색만 찾기' }, { value: 'number', label: '수만 찾기' }, { value: 'both', label: '색과 수' }], default: 'both' },
+      { key: 'task', label: '활동', options: [{ value: 'color', label: '색만 찾기' }, { value: 'sort', label: '색 바구니 분류' }, { value: 'number', label: '수만 찾기' }, { value: 'both', label: '색과 수' }], default: 'both' },
       { key: 'colors', label: '색 개수(선택지)', type: 'stepper', min: 1, max: 8, step: 1, default: 4, unit: '색', format: function (v) { return v + '색'; },
         showIf: function (s) { return opt(s.task, 'both') !== 'number'; } },
       { key: 'max', label: '수 범위(칸 수)', type: 'stepper', min: 2, max: 9, step: 1, default: 9, format: function (v) { return '1~' + v; } },
@@ -1929,14 +2029,14 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       var cf = conf(settings);
       count = Math.max(1, Number(count) || Number(settings && settings.count) || 5);
       var all = [];
-      if (cf.task === 'color') {
+      if (cf.task === 'color' || cf.task === 'sort') {
         for (var c = 0; c < cf.colors; c++) all.push({ c: c, n: null });
       } else if (cf.task === 'number') {
         for (var n = 1; n <= cf.max; n++) all.push({ c: -1, n: n });
       } else {
         for (var c2 = 0; c2 < cf.colors; c2++) for (var n2 = 1; n2 <= cf.max; n2++) all.push({ c: c2, n: n2 });
       }
-      var key = function (p) { return cf.task === 'color' ? p.c : (cf.task === 'number' ? p.n : p.c + ':' + p.n); };
+      var key = function (p) { return (cf.task === 'color' || cf.task === 'sort') ? p.c : (cf.task === 'number' ? p.n : p.c + ':' + p.n); };
       var pool = shuffle(all), out = [];
       while (out.length < count) {
         if (!pool.length) pool = shuffle(all);
@@ -1951,7 +2051,7 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
         var item = pool.splice(pick, 1)[0];
         var c3 = item.c;
         if (cf.task === 'number') c3 = Math.floor(Math.random() * 4);
-        out.push({ task: cf.task, c: c3, n: item.n, colors: cf.colors, max: cf.max });
+        out.push({ task: cf.task, c: c3, n: item.n, colors: cf.colors, max: cf.max, itemIdx: out.length });
       }
       return out;
     },
@@ -1972,6 +2072,79 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       var say = function (t) { if (ctx.speak) ctx.speak(t); };
       var sfx = function (n) { if (ctx.sfx) ctx.sfx(n); };
 
+      /* === 🧺 4안: 같은 색만 쏙쏙! 분류 바구니 모드 === */
+      if (task === 'sort') {
+        var sCol = COLORS[problem.c], need = 3, got = 0;
+        var sw = el('div', 'a1-sort-wrap');
+        var hd = el('div', 'a1-sort-head');
+        hd.innerHTML = '<div class="a1-dock" style="padding:10px 22px"><div class="a1-m-head"><span class="a1-m-tag' + (sCol.dot === 'k' ? ' k-txt' : '') + '" style="background:linear-gradient(135deg,' + sCol.base + ',' + sCol.dark + ')">🧺 ' + sCol.sym + ' ' + sCol.name + ' 모으기</span><span class="a1-m-txt" style="font-size:clamp(17px,2.6vmin,24px)"><span style="color:' + sCol.dark + '">' + sCol.name + '</span>만 골라 바구니에 담아요!</span></div></div>';
+        sw.appendChild(hd);
+        var orbList = [];
+        for (var oi = 0; oi < need; oi++) orbList.push({ ci: problem.c, it: sCol.items[oi % sCol.items.length], ok: true });
+        var others = [];
+        for (var oc = 0; oc < Math.max(3, nc); oc++) if (oc !== problem.c) others.push(oc);
+        for (var di = 0; di < 3; di++) {
+          var dci = others[di % others.length], dc = COLORS[dci];
+          orbList.push({ ci: dci, it: dc.items[di % dc.items.length], ok: false });
+        }
+        orbList = shuffle(orbList);
+        var poolEl = el('div', 'a1-sort-pool');
+        var bsk = el('div', 'a1-basket' + (sCol.dot === 'k' ? ' k-txt' : ''));
+        bsk.style.background = 'linear-gradient(155deg,' + sCol.base + ' 0%,' + sCol.dark + ' 100%)';
+        bsk.style.setProperty('--bd', sCol.dark);
+        bsk.innerHTML = '<div class="a1-b-top"><span>🧺 ' + sCol.name + ' 바구니</span><span id="a1Bcnt">0 / ' + need + '</span></div><div class="a1-b-slots" id="a1Bslots"></div>';
+        var bSlots = bsk.querySelector('#a1Bslots'), bCnt = bsk.querySelector('#a1Bcnt');
+        for (var si = 0; si < need; si++) bSlots.appendChild(el('div', 'a1-b-slot', ''));
+
+        var orbNodes = [];
+        orbList.forEach(function (item) {
+          var cc = COLORS[item.ci];
+          var ob = el('button', 'a1-orb' + (cc.dot === 'k' ? ' k-txt' : ''));
+          ob.type = 'button';
+          ob.style.background = 'linear-gradient(145deg,' + cc.base + ' 0%,' + cc.dark + ' 100%)';
+          ob.style.setProperty('--od', cc.dark);
+          ob.innerHTML = '<span class="oe">' + item.it.e + '</span><span class="on">' + item.it.n + '</span>';
+          ob.dataset.ok = item.ok ? '1' : '0';
+          ob.addEventListener('click', function () {
+            if (locked || ob.classList.contains('done')) return;
+            if (item.ok) {
+              ob.classList.add('done');
+              var slot = bSlots.children[got];
+              got++;
+              sfx('pop');
+              flyToTarget(ob, slot || bsk, sCol, '<span style="font-size:48px">' + item.it.e + '</span>', function (lx, ly) {
+                if (slot) { slot.textContent = item.it.e; slot.classList.add('in'); }
+                bCnt.textContent = got + ' / ' + need;
+                bsk.classList.remove('pop'); void bsk.offsetWidth; bsk.classList.add('pop');
+                sfx('snap');
+                if (got >= need) {
+                  locked = true;
+                  playColorMagic(sCol, lx, ly);
+                  later(function () { ctx.correct({ say: correctSay(problem) }); }, 850);
+                } else {
+                  say(COUNT[got] + '! ' + (need - got) + '개 더 찾아 볼까요?');
+                }
+              });
+            } else {
+              sfx('bad');
+              ob.classList.add('a1-bad');
+              setTimeout(function () { ob.classList.remove('a1-bad'); }, 400);
+              say('이건 ' + cc.name + '이에요! ' + sCol.name + '만 바구니에 담아요.');
+            }
+          });
+          poolEl.appendChild(ob); orbNodes.push(ob);
+          if (App.dragAnswer) App.dragAnswer(ob, [bsk]);
+        });
+        sw.appendChild(poolEl);
+        sw.appendChild(bsk);
+        stage.appendChild(sw);
+        App._hintFn = function () {
+          orbNodes.forEach(function (n) { if (n.dataset.ok === '1' && !n.classList.contains('done')) n.classList.add('a1-blink'); });
+        };
+        say(promptText(problem, ctx.settings));
+        return;
+      }
+
       var side = task === 'color';
       var wrap = el('div', 'a1-wrap' + (side ? ' a1-side' : ''));
       var top = el('div', 'a1-top' + (nc <= 2 ? ' a1-tall' : ''));
@@ -1982,9 +2155,12 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       /* 애플 포슬린 쇼케이스 미션 영역 */
       var pCol = COLORS[problem.c];
       var mission = el('div', 'a1-mission');
+      var storyIt = pCol.items ? pCol.items[(problem.itemIdx || 0) % pCol.items.length] : null;
       var mTag = task === 'color' ? (pCol.sym + ' ' + pCol.name) : (task === 'number' ? '🔢 수 찾기' : (pCol.sym + ' ' + pCol.name + (cf.memory ? ' · 기억하기' : '')));
       var mTxt = task === 'color'
-        ? '<span style="color:' + pCol.dark + '">' + pCol.name + '</span> 자리를 눌러요!'
+        ? (colorVisual === 'story' && storyIt
+          ? '<span style="color:' + pCol.dark + '">' + pCol.name + ' ' + storyIt.n + '</span>를 같은 색 집으로!'
+          : '<span style="color:' + pCol.dark + '">' + pCol.name + '</span> 자리를 눌러요!')
         : (task === 'number'
           ? (cf.shape === 'dot' ? '점을 세어 같은 수 칸을 눌러요!' : '숫자 <span style="color:' + pCol.dark + '">' + problem.n + '</span> 칸을 눌러요!')
           : (cf.shape === 'dot'
@@ -1993,6 +2169,20 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
       mission.innerHTML = '<div class="a1-m-head"><span class="a1-m-tag' + (pCol.dot === 'k' ? ' k-txt' : '') + '" style="background:linear-gradient(135deg,' + pCol.base + ',' + pCol.dark + ')">' + mTag + '</span><span class="a1-m-cnt" id="a1Cnt"></span></div><div class="a1-m-txt">' + mTxt + '</div><div class="a1-m-acts" id="a1Acts"></div>';
       var mActs = mission.querySelector('#a1Acts');
       var mCnt = mission.querySelector('#a1Cnt');
+      if (task === 'color') {
+        var sw = el('div', 'a1-mode-sw');
+        sw.innerHTML = '<button type="button" data-v="story" class="' + (colorVisual === 'story' ? 'on' : '') + '">🐥 실생활 집</button>' +
+          '<button type="button" data-v="block" class="' + (colorVisual === 'block' ? 'on' : '') + '">🎨 색 블록</button>';
+        Array.prototype.forEach.call(sw.querySelectorAll('button'), function (btn) {
+          btn.addEventListener('click', function () {
+            colorVisual = btn.getAttribute('data-v');
+            sfx('tap');
+            var retryBtn = document.getElementById('btnRetry');
+            if (retryBtn) retryBtn.click();
+          });
+        });
+        mActs.appendChild(sw);
+      }
       dock.appendChild(mission);
       top.appendChild(dock);
 
@@ -2122,7 +2312,11 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
             if (col.dot === 'k') cell.classList.add('k-txt');
             cell.style.background = 'linear-gradient(155deg,' + col.base + ' 0%,' + col.dark + ' 100%)';
             cell.setAttribute('aria-label', col.name);
-            cell.innerHTML = '<div class="a1-ct-ring">' + col.sym + '</div><div class="a1-ct-name">' + col.name + '</div>';
+            if (colorVisual === 'story') {
+              cell.innerHTML = '<div class="a1-house"><div class="a1-roof"></div><div class="a1-door">' + col.sym + '</div><div class="a1-ct-name">' + col.name + ' 집</div></div>';
+            } else {
+              cell.innerHTML = '<div class="a1-ct-ring">' + col.sym + '</div><div class="a1-ct-name">' + col.name + '</div>';
+            }
           }
           row.appendChild(cell);
           if (ci === problem.c && (task === 'color' || n === problem.n)) {
@@ -2170,18 +2364,32 @@ document.addEventListener('DOMContentLoaded', function(){ if (!readyCalled) App.
           board.querySelectorAll('.a1-blink').forEach(function (x) { x.classList.remove('a1-blink'); });
           var rowEl = cell.parentNode;
           rowEl.classList.remove('a1-glow');
-          if (task === 'color') rowEl.classList.add('a1-win');
-          var cyl = cylinder(COLORS[problem.c]);
-          cyl.classList.add('a1-drop');
-          cell.appendChild(cyl);
-          later(function () { sfx('snap'); }, 450);
-          later(function () { ctx.correct({ say: correctSay(problem) }); }, 800);
+          if (task === 'color') {
+            var emoHtml = (colorVisual === 'story' && storyIt) ? '<span style="font-size:64px">' + storyIt.e + '</span>' : '';
+            card.box.style.opacity = '0.25';
+            flyToTarget(card.box, cell, pCol, emoHtml, function (lx, ly) {
+              cell.classList.add('a1-merged');
+              var dr = cell.querySelector('.a1-door');
+              if (dr && storyIt) dr.textContent = storyIt.e;
+              cell.appendChild(el('span', 'a1-merge-tag', '✨ 똑같은 ' + pCol.name + '!'));
+              sfx('snap');
+              playColorMagic(pCol, lx || window.innerWidth / 2, ly || window.innerHeight / 2);
+              later(function () { ctx.correct({ say: correctSay(problem) }); }, 880);
+            });
+          } else {
+            var cyl = cylinder(COLORS[problem.c]);
+            cyl.classList.add('a1-drop');
+            cell.appendChild(cyl);
+            later(function () { sfx('snap'); }, 450);
+            later(function () { ctx.correct({ say: correctSay(problem) }); }, 800);
+          }
         } else {
           sfx('bad');
           cell.classList.add('a1-bad');
+          var wrongCol = COLORS[tc];
           var dotWord = cf.shape === 'dot';
           var msg;
-          if (task === 'color') msg = pCol.name + ' 줄을 찾아 볼까요?';
+          if (task === 'color') msg = (wrongCol ? '이건 ' + wrongCol.name + '이에요! ' : '') + pCol.name + '을 찾아 볼까요?';
           else if (task === 'number') msg = dotWord ? '점을 하나씩 다시 세어 볼까요?' : '숫자 ' + problem.n + '을 다시 찾아 볼까요?';
           else if (!colorOk && !numOk) msg = dotWord ? pCol.name + ' 줄과 점의 개수를 함께 봐요!' : pCol.name + ' 줄과 숫자 ' + problem.n + '을 함께 봐요!';
           else if (!colorOk) msg = '숫자 ' + problem.n + '은 맞았어요! 이번엔 ' + pCol.name + ' 줄에서 찾아 볼까요?';
